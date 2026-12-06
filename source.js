@@ -1,6 +1,6 @@
 /* Public ClashKing requests run directly in the visitor's browser. */
 const clanTag='#9092U0LL';
-const cacheKey='clash-report-pages-v3-'+clanTag;
+const cacheKey='clash-report-pages-v12-'+clanTag;
 const cacheLifetime=10*60*1000;
 const apiBase='https://api.clashk.ing/v2/';
 function gameTime(raw){
@@ -9,16 +9,39 @@ function gameTime(raw){
 function eventDay(raw){
   return new Date(gameTime(raw).getTime()+28800000).toISOString().slice(0,10);
 }
-async function request(route){
-  const response=await fetch(apiBase+route,{signal:AbortSignal.timeout(20000)});
+async function request(route,optional=false){
+  const response=await fetch(new URL(route,apiBase),{signal:AbortSignal.timeout(20000)});
+  if(optional&&response.status===404)return null;
   if(!response.ok)throw Error('ClashKing HTTP '+response.status);
   return response.json();
 }
 function readCache(){
   try {
     const saved=JSON.parse(localStorage.getItem(cacheKey));
-    return saved?.version===3 && saved.tag===clanTag?saved:null;
+    return saved?.version===12 && saved.tag===clanTag?saved:null;
   }catch{return null;}
+}
+function isCwlWar(war){
+  return String(war.type??war.warType??'').toLowerCase()==='cwl'||Boolean(war.tag&&war.tag!=='#0')||/^\d{4}-\d{2}$/.test(war.season??'');
+}
+function ownWarSide(war){
+  return [war.clan,war.opponent].find(side=>side?.tag===clanTag);
+}
+function seasonMonth(season){
+  return /^\d{4}-\d{2}(?:-\d{2})?$/.test(season??'')?season.slice(0,7):null;
+}
+async function fetchActiveCwlWar(encoded){
+  const pointer=await request('war/'+encoded+'/basic',true);
+  if(pointer?.type!=='cwl'||!(gameTime(pointer.endTime).getTime()>Date.now()))return null;
+  return request('war/'+encoded+'/previous/'+encodeURIComponent(pointer.endTime),true);
+}
+function liveCwlLineups(wars){
+  return wars.flatMap(war=>{
+    if(!['preparation','inWar'].includes(war.state))return [];
+    const expires=gameTime(war.endTime).getTime();
+    const members=ownWarSide(war)?.members;
+    return expires>Date.now()&&Array.isArray(members)?[{tags:members.map(m=>m.tag),expires}]:[];
+  });
 }
 async function fetchReport(onProgress){
   const encoded=encodeURIComponent(clanTag);
@@ -27,11 +50,16 @@ async function fetchReport(onProgress){
   if(!Array.isArray(roster))throw Error('成員名單格式異常');
   const start=new Date();
   start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-11);start.setUTCHours(0,0,0,0);
-  const report={version:3,live:true,tag:clanTag,name:clan.name,
+  const currentSeason=eventDay(new Date().toISOString()).slice(0,7);
+  const report={version:12,live:true,tag:clanTag,name:clan.name,
     members:Object.fromEntries(roster.map(m=>[m.tag,m.name])),
     townHalls:Object.fromEntries(roster.map(m=>[m.tag,m.townHallLevel])),
     events:[],historyStart:start.toISOString().slice(0,10),warnings:['首都突襲、部落競賽尚未連接資料。']};
-  const events=new Map();
+  const events=new Map(), activeWars=[];
+  const regularWars=new Map();
+  const currentGroup=request('cwl/'+encoded+'/group?season='+currentSeason,true)
+    .catch(()=>{report.warnings.push('目前無法查詢 CWL 即時名單。');return null;});
+  const currentWar=fetchActiveCwlWar(encoded).catch(()=>null);
   let before=null,pages=0;
   while(true){
     const query=new URLSearchParams({limit:'100','time[after]':start.toISOString()});
@@ -39,30 +67,76 @@ async function fetchReport(onProgress){
     const {items}=await request('clan/'+encoded+'/wars?'+query);
     if(!Array.isArray(items))throw Error('戰績格式異常');
     pages++;
-    for(const war of items){
+    const group=pages===1?await currentGroup:null;
+    const rounds=(group?.rounds??[]).flatMap(round=>round.warTags??[])
+      .filter(war=>war&&typeof war==='object'&&ownWarSide(war))
+      .map(war=>({...war,type:'cwl',season:group.season}));
+    for(const war of [...items,...rounds]){
+      const cwl=isCwlWar(war);
+      if(cwl)activeWars.push(war);
       if(war.state!=='warEnded')continue;
-      const own=war.clan?.tag===clanTag?war.clan:war.opponent?.tag===clanTag?war.opponent:null;
+      const own=ownWarSide(war);
       if(!own)continue;
       const enemy=own===war.clan?war.opponent:war.clan;
       const opponents=new Map(enemy.members.map(m=>[m.tag,m]));
+      const incoming=new Map();
+      for(const attacker of enemy.members){
+        for(const hit of attacker.attacks??[]){
+          if(!incoming.has(hit.defenderTag))incoming.set(hit.defenderTag,[]);
+          incoming.get(hit.defenderTag).push({hit,attacker});
+        }
+      }
       const day=eventDay(war.endTime);
+      if(!cwl)regularWars.set(gameTime(war.endTime).getTime(),day);
+      const season=cwl?(seasonMonth(war.season)||eventDay(war.startTime||war.endTime).slice(0,7)):null;
+      const previousStars=new Map();
+      const addedStars=new Map();
+      const teamHits=own.members.flatMap(member=>member.attacks??[]);
+      const orders=new Set(teamHits.map(hit=>hit.order));
+      const completeOrder=orders.size===teamHits.length&&
+        teamHits.every(hit=>Number.isInteger(hit.order)&&hit.order>0&&Number.isInteger(hit.stars)&&hit.stars>=0&&hit.stars<=3&&hit.defenderTag)&&
+        (!Number.isInteger(own.attacks)||own.attacks===teamHits.length);
+      if(completeOrder){
+        for(const hit of teamHits.sort((a,b)=>a.order-b.order)){
+          const prior=previousStars.get(hit.defenderTag)??0;
+          addedStars.set(hit,Math.max(0,hit.stars-prior));
+          previousStars.set(hit.defenderTag,Math.max(prior,hit.stars));
+        }
+      }
       for(const member of own.members){
         if(!Object.hasOwn(report.members,member.tag))continue;
+        if(cwl&&(member.attacks==null||Array.isArray(member.attacks)&&member.attacks.length===0)){
+          events.set(['missedAttack',war.endTime,member.tag].join('/'),{
+            player:member.tag,day,season,kind:'missedAttack',opponentClan:enemy.name
+          });
+        }
         for(const hit of member.attacks??[]){
           const target=opponents.get(hit.defenderTag);
           if(!target)continue;
           events.set(['war',war.endTime,own.tag,member.tag,hit.order].join('/'),{
-            player:member.tag,day,kind:'war',value:hit.stars,destructionPercentage:hit.destructionPercentage,
+            player:member.tag,day,season,kind:'war',value:hit.stars,destructionPercentage:hit.destructionPercentage,
             opponentName:target.name,opponentClan:enemy.name,
-            attackerTownhall:member.townhallLevel,defenderTownhall:target.townhallLevel,
+            addedStars:addedStars.get(hit),defenderTownhall:target.townhallLevel,
             defenderMapPosition:target.mapPosition,warSize:war.teamSize});
         }
-        const hit=member.bestOpponentAttack;
-        const attacker=hit?opponents.get(hit.attackerTag):null;
-        if(attacker)events.set(['defense',war.endTime,member.tag].join('/'),{
-          player:member.tag,day,kind:'defense',value:3-hit.stars,destructionPercentage:hit.destructionPercentage,
-          opponentName:attacker.name,opponentClan:enemy.name,
-          opponentTownhall:attacker.townhallLevel,opponentMapPosition:attacker.mapPosition,warSize:war.teamSize});
+        const warId=gameTime(war.endTime).getTime();
+        const defenses=incoming.get(member.tag)??[];
+        if(member.opponentAttacks===0&&!member.bestOpponentAttack&&defenses.length===0&&
+          Number.isInteger(member.townhallLevel)&&member.townhallLevel>0){
+          events.set(['defenseBonus',warId,member.tag].join('/'),{
+            player:member.tag,day,season,warId,kind:'defenseBonus',
+            value:3,ownTownHall:member.townhallLevel,opponentClan:enemy.name
+          });
+        }
+        const best=member.bestOpponentAttack??
+          ((!Number.isInteger(member.opponentAttacks)||member.opponentAttacks===defenses.length)
+            ?defenses.sort((a,b)=>b.hit.stars-a.hit.stars||b.hit.destructionPercentage-a.hit.destructionPercentage)[0]?.hit:null);
+        const attacker=best?opponents.get(best.attackerTag):null;
+        if(best)events.set(['defense',warId,member.tag].join('/'),{
+          player:member.tag,day,season,kind:'defense',value:3-best.stars,destructionPercentage:best.destructionPercentage,
+          warId,ownTownHall:member.townhallLevel,
+          opponentName:attacker?.name,opponentClan:enemy.name,
+          opponentTownhall:attacker?.townhallLevel,opponentMapPosition:attacker?.mapPosition,warSize:war.teamSize});
       }
     }
     onProgress('已讀取 '+pages+' 頁戰績、'+events.size+' 筆進攻與防守紀錄…');
@@ -74,7 +148,11 @@ async function fetchReport(onProgress){
     if(oldest<=start.getTime())break;
     before=cursor;
   }
+  const liveWar=await currentWar;
+  if(liveWar)activeWars.push(liveWar);
+  report.cwlLineups=liveCwlLineups(activeWars);
   report.events=[...events.values()];
+  report.regularWarDays=[...regularWars.values()];
   report.updated=new Date().toISOString();
   try{localStorage.setItem(cacheKey,JSON.stringify(report));}
   catch{report.warnings.push('此瀏覽器無法保存快取，下次開啟會重新下載。');}

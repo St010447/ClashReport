@@ -272,6 +272,9 @@ h1 {
 .war-summary[hidden] {
   display: none;
 }
+@media (min-width: 701px) {
+  .war-summary.with-war-count { grid-template-columns: repeat(5, 1fr); }
+}
 .war-summary > div {
   padding: 0 22px;
   border-left: 2px solid #3b515d;
@@ -875,8 +878,52 @@ th[aria-sort] {
   line-height: 1.4;
 }
 .points-sort-help { margin: -12px 26px 18px; color: #abc0cb; font-size: .82rem; }
+.war-metric { display: inline-flex; align-items: center; gap: 6px; }
+.war-metric svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.war-metric-attempts svg { color: #abc0cb; }
+.war-formula-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.war-formula { padding: 12px 16px; background: #1b3038; border-radius: 8px; }
+.war-formula h3 { margin: 0 0 6px; font-size: 1rem; color: #e9eff3; }
+.war-formula p { margin: 4px 0; }
+.war-equation { color: #e8d39d; font-weight: 700; }
+@media (max-width: 700px) {
+  .war-formula-grid { grid-template-columns: 1fr; }
+}
+#member-table td:first-child { min-width: 110px; max-width: 140px; }
+.member-name { display: block; white-space: normal; overflow-wrap: anywhere; }
+.member-name-long { font-size: .82rem; }
+.war-metric-attack svg { color: #e6c780; }
+.war-metric-defense svg { color: #86d4c1; }
+#points-penalty-rows .point-clan-badge {
+  margin-inline-start: 8px;
+  vertical-align: middle;
+  font-size: .75rem;
+}
 .points-table th { padding: 0; }
 .point-sort { display: block; width: 100%; min-height: 42px; padding: 10px 12px; border: 0; border-radius: 0; background: transparent; color: inherit; font-size: inherit; font-weight: 700; text-align: inherit; white-space: nowrap; }
 .point-sort:hover { background: #31505b; color: #f1d18a; }
+.war-report-tabs { width: fit-content; }
+#war-period-modes[hidden] { display: none; }
+.cwl-lineup-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #245344;
+  color: #b1f1d7;
+  font-size: .72rem;
+}
 .point-sort:focus-visible { outline: 2px solid #e6c780; outline-offset: -2px; }
 @media (max-width: 700px) { .points-sort-help { margin-left: 16px; margin-right: 16px; } .point-sort { padding: 9px 10px; } }

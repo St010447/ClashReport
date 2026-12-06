@@ -20,9 +20,13 @@
             <div><small id="clan"></small>
                 <h1>成員表現</h1>
             </div>
-            <div class="switch" aria-label="報表期間"><button id="days30">近 30 天</button><button
+            <div class="switch" id="war-period-modes" aria-label="報表期間"><button id="days30">近 30 天</button><button
                     id="week">週報</button><button id="month">月報</button></div>
         </section>
+        <nav class="switch war-report-tabs" aria-label="戰爭報表">
+            <button id="report-war" type="button" aria-pressed="true" aria-controls="detail">一般部落戰</button>
+            <button id="report-cwl" type="button" aria-pressed="false" aria-controls="detail">CWL</button>
+        </nav>
         <div class="period"><button id="prev" aria-label="上一期">‹</button><strong id="range"></strong><button id="next"
                 aria-label="下一期">›</button><button id="today">本期</button></div>
         <section id="cards" aria-label="選擇成員表現類別" hidden>
@@ -54,7 +58,26 @@
                 </table>
             </div>
             <p id="empty" hidden>沒有符合的成員</p>
-            <footer id="note"></footer>
+            <footer>
+                <section id="war-formulas" aria-label="積分公式">
+                    <div class="war-formula-grid">
+                        <div class="war-formula">
+                            <h3>進攻積分</h3>
+                            <p class="war-equation">新增星數 × 對手當場大本營等級 ＋ 排名倒序</p>
+                            <p>排名倒序 ＝ 單方參戰人數 − 對手順位 ＋ 1</p>
+                            <p>新增星數以出手前該目標的最高星數為基準。沒有新增星數仍有排名基本分。</p>
+                        </div>
+                        <div class="war-formula">
+                            <h3>防守積分</h3>
+                            <p class="war-equation">守住星數 × 自己當場大本營等級</p>
+                            <p>守住星數 ＝ 3 − 本場對手在你身上取得的最高星數</p>
+                            <p>每場結算一次。已上場且確認整場未受攻，視為守住 3 星。</p>
+                        </div>
+                    </div>
+                    <p id="war-total-formula" class="war-equation"></p>
+                </section>
+                <p id="note"></p>
+            </footer>
         </section>
         <p id="status" role="status"></p>
         <p class="credits">遊戲圖片由 <a href="https://github.com/ClashKingInc/ClashKingAssets" target="_blank"
@@ -72,14 +95,17 @@
             <div><small>防守積分</small><strong id="points-defense"></strong></div>
             <div><small>總積分</small><strong id="points-total"></strong></div>
         </div>
+        <section class="points-section" id="points-penalties" aria-labelledby="points-penalty-title" hidden>
+            <div class="points-section-head"><h3 id="points-penalty-title">未進攻扣分(一次30分)</h3></div>
+            <ul id="points-penalty-rows"></ul>
+        </section>
         <p class="points-sort-help">點欄名排序；按住 Shift 可加入多欄排序。</p>
 
         <section class="points-section" aria-labelledby="points-attack-title">
             <div class="points-section-head">
                 <h3 id="points-attack-title">進攻明細</h3><span id="points-attack-count"></span>
             </div>
-            <p class="points-formula-banner">進攻積分＝四捨五入［取得星數 ×（對手大本營等級＋排名權重）］<small>排名權重＝5 ×（戰爭人數－對手順位）÷（戰爭人數－1），最高 5
-                    點；零星仍為 0 分</small></p>
+            <p class="points-formula-banner">進攻積分＝新增星數 × 對手當場大本營等級＋排名倒序<small>排名倒序＝單方參戰人數－對手順位＋1。未新增星數仍有基本分。</small></p>
             <div class="points-table-scroll">
                 <table class="points-table points-attack-table">
                     <thead>
@@ -102,8 +128,7 @@
             <div class="points-section-head">
                 <h3 id="points-defense-title">防守明細</h3><span id="points-defense-count"></span>
             </div>
-            <p class="points-formula-banner">防守積分＝四捨五入［守住星數 ×（進攻者大本營等級＋排名權重）］<small>排名權重＝5 ×（戰爭人數－進攻者順位）÷（戰爭人數－1），最高 5
-                    點；每場只計對手最佳進攻</small></p>
+            <p class="points-formula-banner">防守積分＝守住星數 × 自己當場大本營等級<small>每場結算一次。守住星數＝3－對手最高星數，整場未受攻視為守住 3 星。</small></p>
             <div class="points-table-scroll">
                 <table class="points-table points-defense-table">
                     <thead>
@@ -122,7 +147,7 @@
             <p id="points-defense-empty" class="points-empty" hidden>本期沒有防守紀錄</p>
         </section>
 
-        <p class="points-footnote">防守表的星數是對手取得的星；未受攻擊不計分。對手名稱下方為戰爭結束日。</p>
+        <p class="points-footnote">防守表顯示對手該場取得的最高星數。對手名稱下方為戰爭結束日。</p>
     </dialog>
 </body>
 
