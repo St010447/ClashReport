@@ -938,7 +938,12 @@ th[aria-sort] {
   color: #e8d39d;
 }
 #overview-table .overview-column-groups th + th { border-inline-start: 1px solid #38535b; }
-#overview-podiums { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 0 24px 18px; }
+#overview-podiums, #overview-awards { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 0 24px 18px; }
+#overview-awards p { margin: 4px 0; font-weight: 700; overflow-wrap: anywhere; }
+.overview-mvp { min-width: 0; margin: 0 24px 18px; padding: 10px 12px 12px; border: 1px solid #38535b; border-radius: 10px; }
+.overview-mvp legend { padding: 0 8px; color: #e8d39d; font-weight: 800; }
+.overview-mvp #overview-awards { margin: 0; text-align: center; }
+.mvp-icon { display: block; margin-bottom: 4px; color: #e8d39d; font-size: 1.35rem; line-height: 1.15; }
 .overview-podium { padding: 12px; background: #1b3038; border: 1px solid #38535b; border-radius: 9px; }
 .overview-podium h3 { margin: 0 0 8px; font-size: .95rem; }
 .overview-podium ol { margin: 0; padding: 0; list-style: none; }
@@ -949,7 +954,8 @@ th[aria-sort] {
 .podium-trophy.podium-2 { filter: grayscale(1) brightness(1.25); }
 .podium-trophy.podium-3 { filter: sepia(.6) saturate(1.4) brightness(.78); }
 @media (max-width: 700px) {
-  #overview-podiums { grid-template-columns: 1fr; margin-inline: 16px; }
+  #overview-podiums, #overview-awards { grid-template-columns: 1fr; margin-inline: 16px; }
+  .overview-mvp { margin-inline: 16px; }
 }
 #overview-table tbody th { padding: 12px; background: transparent; text-align: left; white-space: normal; overflow-wrap: anywhere; min-width: 110px; max-width: 140px; }
 #overview-table tbody th small { display: block; }

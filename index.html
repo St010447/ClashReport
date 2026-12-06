@@ -41,6 +41,10 @@
         <section id="overview" class="panel" aria-labelledby="overview-title">
             <div class="toolbar"><div><h2 id="overview-title">成員積分總覽</h2><small id="overview-period"></small></div></div>
             <div id="overview-podiums" aria-label="積分前三名"></div>
+            <fieldset class="overview-mvp">
+                <legend>MVP</legend>
+                <div id="overview-awards"></div>
+            </fieldset>
             <p class="sort-help">點欄名排序，按住 Shift 可加入多欄排序。</p>
             <div class="scroll"><table id="overview-table" aria-labelledby="overview-title">
                 <colgroup span="2"></colgroup><colgroup span="2"></colgroup>
@@ -87,9 +91,8 @@
                     <div class="war-formula-grid">
                         <div class="war-formula">
                             <h3>進攻積分</h3>
-                            <p class="war-equation">新增星數 × 對手大本營等級 ＋ 對手強度</p>
+                            <p class="war-equation">取得星數 × 對手大本營等級 ＋ 對手強度</p>
                             <p>對手強度 ＝ 單方參戰人數 − 對手順位 ＋ 1</p>
-                            <p>新增星數以出手前該目標的最高星數為基準。沒有新增星數仍有排名基本分。</p>
                         </div>
                         <div class="war-formula">
                             <h3>防守積分</h3>
@@ -129,7 +132,7 @@
             <div class="points-section-head">
                 <h3 id="points-attack-title">進攻明細</h3><span id="points-attack-count"></span>
             </div>
-            <p class="points-formula-banner">進攻積分＝新增星數 × 對手大本營等級＋對手強度<small>對手強度＝單方參戰人數－對手順位＋1。</small></p>
+            <p class="points-formula-banner">進攻積分＝取得星數 × 對手大本營等級＋對手強度<small>對手強度＝單方參戰人數－對手順位＋1。</small></p>
             <div class="points-table-scroll">
                 <table class="points-table points-attack-table">
                     <thead>

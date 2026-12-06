@@ -115,12 +115,12 @@ function townHallCell(level){
 }
 const fmt = n => n==null?'—':n.toLocaleString('zh-TW');
 function attackScore(event){
-  const {addedStars,defenderTownhall,defenderMapPosition,warSize}=event;
-  if(!Number.isInteger(addedStars)||addedStars<0||addedStars>3)return null;
+  const {value,defenderTownhall,defenderMapPosition,warSize}=event;
+  if(!Number.isInteger(value)||value<0||value>3)return null;
   if(!Number.isInteger(defenderTownhall)||defenderTownhall<1)return null;
   if(!Number.isInteger(warSize)||!Number.isInteger(defenderMapPosition)||
     defenderMapPosition<1||defenderMapPosition>warSize)return null;
-  return addedStars*defenderTownhall+warSize-defenderMapPosition+1;
+  return value*defenderTownhall+warSize-defenderMapPosition+1;
 }
 const missedAttackPenalty=30;
 function hasPointRecord(r){return r.scoredAttacks||r.scoredDefenses||r.missedAttacks.length;}
@@ -350,12 +350,38 @@ function overviewPodium(title,entries,trophies=false){
   section.append(list);
   return section;
 }
+function renderWarAwards(rows,lo,hi){
+  const wars=(data.regularWarRosters??[]).filter(war=>war.day>=lo&&war.day<hi);
+  const byTag=(a,b)=>a.tag.localeCompare(b.tag);
+  const defense=rows.filter(row=>row.scoredDefenses)
+    .sort((a,b)=>b.defensePoints-a.defensePoints||byTag(a,b))[0];
+  const attack=rows.filter(row=>row.scoredAttacks)
+    .sort((a,b)=>b.attackPoints-a.attackPoints||byTag(a,b))[0];
+  const triple=wars.length?rows.filter(row=>row.attacks&&wars.every(war=>war.members.includes(row.tag)))
+    .sort((a,b)=>b.triples*a.attacks-a.triples*b.attacks||b.attacks-a.attacks||byTag(a,b))[0]:null;
+  const award=(title,icon,winner,value,description)=>{
+    const card=node('section','');
+    card.className='overview-podium';
+    const symbol=node('span',icon);
+    symbol.className='mvp-icon';
+    symbol.setAttribute('aria-hidden','true');
+    card.append(symbol,node('h3',title),node('p',winner?winner.name+' · '+value:'暫無符合資格的成員'),node('small',description));
+    return card;
+  };
+  el('overview-awards').replaceChildren(
+    award('防守','🛡️',defense,fmt(defense?.defensePoints)+' 分','一般部落戰防守積分最高'),
+    award('進攻','⚔️',attack,fmt(attack?.attackPoints)+' 分','一般部落戰進攻積分最高'),
+    award('三星','★★★',triple,triple?(100*triple.triples/triple.attacks).toFixed(2)+'%（'+triple.triples+'／'+triple.attacks+' 次）':'',
+      '近 30 天已結束的一般部落戰全勤者中，三星率最高。')
+  );
+}
 function renderOverview(){
   const lo=iso(new Date(+now-29*dayMs));
   const hi=iso(new Date(+now+dayMs));
   const latestSeason=data.events.reduce((latest,event)=>
     event.season&&event.season>latest?event.season:latest,'');
   const regular=collectWarRows(false,lo,hi);
+  renderWarAwards(regular,lo,hi);
   const league=latestSeason?collectWarRows(true,latestSeason+'-01',null):[];
   const regularRanked=rankWarRows(regular);
   const leagueRanked=rankWarRows(league);

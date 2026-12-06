@@ -1,6 +1,6 @@
 /* Public ClashKing requests run directly in the visitor's browser. */
 const clanTag='#9092U0LL';
-const cacheKey='clash-report-pages-v15-'+clanTag;
+const cacheKey='clash-report-pages-v16-'+clanTag;
 const cacheLifetime=10*60*1000;
 const apiBase='https://api.clashk.ing/v2/';
 function gameTime(raw){
@@ -18,7 +18,7 @@ async function request(route,optional=false){
 function readCache(){
   try {
     const saved=JSON.parse(localStorage.getItem(cacheKey));
-    return saved?.version===15 && saved.tag===clanTag?saved:null;
+    return saved?.version===16 && saved.tag===clanTag?saved:null;
   }catch{return null;}
 }
 function isCwlWar(war){
@@ -51,7 +51,7 @@ async function fetchReport(onProgress){
   const start=new Date();
   start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-11);start.setUTCHours(0,0,0,0);
   const currentSeason=eventDay(new Date().toISOString()).slice(0,7);
-  const report={version:15,live:true,tag:clanTag,name:clan.name,
+  const report={version:16,live:true,tag:clanTag,name:clan.name,
     members:Object.fromEntries(roster.map(m=>[m.tag,m.name])),
     townHalls:Object.fromEntries(roster.map(m=>[m.tag,m.townHallLevel])),
     events:[],historyStart:start.toISOString().slice(0,10),warnings:['首都突襲、部落競賽尚未連接資料。']};
@@ -88,7 +88,7 @@ async function fetchReport(onProgress){
       }
       const day=eventDay(war.endTime);
       const warId=gameTime(war.endTime).getTime();
-      if(!cwl)regularWars.set(gameTime(war.endTime).getTime(),day);
+      if(!cwl)regularWars.set(warId,{day,members:own.members.map(member=>member.tag)});
       const season=cwl?(seasonMonth(war.season)||eventDay(war.startTime||war.endTime).slice(0,7)):null;
       const previousStars=new Map();
       const addedStars=new Map();
@@ -153,7 +153,8 @@ async function fetchReport(onProgress){
   if(liveWar)activeWars.push(liveWar);
   report.cwlLineups=liveCwlLineups(activeWars);
   report.events=[...events.values()];
-  report.regularWarDays=[...regularWars.values()];
+  report.regularWarRosters=[...regularWars.values()];
+  report.regularWarDays=report.regularWarRosters.map(war=>war.day);
   report.updated=new Date().toISOString();
   try{localStorage.setItem(cacheKey,JSON.stringify(report));}
   catch{report.warnings.push('此瀏覽器無法保存快取，下次開啟會重新下載。');}
