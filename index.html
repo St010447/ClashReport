@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-Hant">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>台中太陽餅 - 部落戰情室｜成員表現</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="source.js" defer></script>
+    <script src="app.js" defer></script>
+</head>
+
+<body>
+    <header>
+        <div class="brand"><b class="shield">✦</b> 台中太陽餅 - </div>
+        <div class="preview-controls"><span id="source"></span><button id="refresh">更新資料</button></div>
+    </header>
+    <main>
+        <section class="heading">
+            <div><small id="clan"></small>
+                <h1>成員表現</h1>
+            </div>
+            <div class="switch" aria-label="報表期間"><button id="days30">近 30 天</button><button
+                    id="week">週報</button><button id="month">月報</button></div>
+        </section>
+        <div class="period"><button id="prev" aria-label="上一期">‹</button><strong id="range"></strong><button id="next"
+                aria-label="下一期">›</button><button id="today">本期</button></div>
+        <section id="cards" aria-label="選擇成員表現類別" hidden>
+            <button class="card" id="war" aria-controls="detail" style="--accent:#e6c780"><small>部落戰 ·
+                    攻擊戰星</small><strong>—</strong><span></span></button>
+            <button class="card" id="raid" aria-controls="detail" style="--accent:#86d4c1"><small>首都突襲 ·
+                    金幣</small><strong>—</strong><span></span></button>
+            <button class="card" id="games" aria-controls="detail" style="--accent:#b8abed"><small>部落競賽 ·
+                    積分</small><strong>—</strong><span></span></button>
+        </section>
+        <section id="war-summary" class="war-summary" aria-label="部落戰摘要"></section>
+        <section class="panel" id="detail" aria-labelledby="title">
+            <div class="toolbar">
+                <div>
+                    <h2 id="title">部落戰成員明細</h2><small id="count"></small>
+                </div>
+                <div class="filters"><input id="search" aria-label="搜尋成員" placeholder="搜尋名稱或標籤"><label
+                        class="multi-toggle"><input type="checkbox" id="multi">多欄排序</label></div>
+            </div>
+            <div class="sort-help">
+                <div id="sort-rules" aria-label="目前排序"></div>
+            </div>
+            <div class="scroll">
+                <table id="member-table" aria-labelledby="title">
+                    <thead>
+                        <tr id="columns"></tr>
+                    </thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+            <p id="empty" hidden>沒有符合的成員</p>
+            <footer id="note"></footer>
+        </section>
+        <p id="status" role="status"></p>
+        <p class="credits">遊戲圖片由 <a href="https://github.com/ClashKingInc/ClashKingAssets" target="_blank"
+                rel="noopener noreferrer">ClashKing Assets</a> 提供。</p>
+    </main>
+    <dialog id="points-dialog" aria-labelledby="points-title" aria-describedby="points-period">
+        <div class="points-dialog-head">
+            <div>
+                <h2 id="points-title"></h2>
+                <p id="points-period"></p>
+            </div><button id="points-close" type="button" aria-label="關閉積分明細">×</button>
+        </div>
+        <div class="points-totals">
+            <div><small>進攻積分</small><strong id="points-attack"></strong></div>
+            <div><small>防守積分</small><strong id="points-defense"></strong></div>
+            <div><small>總積分</small><strong id="points-total"></strong></div>
+        </div>
+
+        <section class="points-section" aria-labelledby="points-attack-title">
+            <div class="points-section-head">
+                <h3 id="points-attack-title">進攻明細</h3><span id="points-attack-count"></span>
+            </div>
+            <p class="points-formula-banner">進攻積分＝四捨五入［取得星數 ×（對手大本營等級＋排名權重）］<small>排名權重＝5 ×（戰爭人數－對手順位）÷（戰爭人數－1），最高 5
+                    點；零星仍為 0 分</small></p>
+            <div class="points-table-scroll">
+                <table class="points-table points-attack-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">獲得星數</th>
+                            <th scope="col">摧毀率</th>
+                            <th scope="col">對手部落</th>
+                            <th scope="col">對手名稱</th>
+                            <th scope="col">排名</th>
+                            <th scope="col">大本營</th>
+                            <th scope="col">積分</th>
+                        </tr>
+                    </thead>
+                    <tbody id="points-attack-rows"></tbody>
+                </table>
+            </div>
+            <p id="points-attack-empty" class="points-empty" hidden>本期沒有進攻紀錄</p>
+        </section>
+
+        <section class="points-section" aria-labelledby="points-defense-title">
+            <div class="points-section-head">
+                <h3 id="points-defense-title">防守明細</h3><span id="points-defense-count"></span>
+            </div>
+            <p class="points-formula-banner">防守積分＝四捨五入［守住星數 ×（進攻者大本營等級＋排名權重）］<small>排名權重＝5 ×（戰爭人數－進攻者順位）÷（戰爭人數－1），最高 5
+                    點；每場只計對手最佳進攻</small></p>
+            <div class="points-table-scroll">
+                <table class="points-table points-defense-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">被取星數</th>
+                            <th scope="col">摧毀率</th>
+                            <th scope="col">進攻的對手</th>
+                            <th scope="col">對手排名</th>
+                            <th scope="col">大本營</th>
+                            <th scope="col">積分</th>
+                        </tr>
+                    </thead>
+                    <tbody id="points-defense-rows"></tbody>
+                </table>
+            </div>
+            <p id="points-defense-empty" class="points-empty" hidden>本期沒有防守紀錄</p>
+        </section>
+
+        <p class="points-footnote">防守表的星數是對手取得的星；未受攻擊不計分。對手名稱下方為戰爭結束日。</p>
+    </dialog>
+</body>
+
+</html>
