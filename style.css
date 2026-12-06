@@ -929,6 +929,7 @@ th[aria-sort] {
 .point-sort:hover { background: #31505b; color: #f1d18a; }
 .war-report-tabs { width: fit-content; }
 #war-period-modes[hidden] { display: none; }
+#war-period-modes { flex-wrap: wrap; }
 #report-period[hidden], #detail[hidden], #overview[hidden] { display: none; }
 #overview-table thead th { padding: 0; }
 #overview-table .overview-column-groups th {

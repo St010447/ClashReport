@@ -3,6 +3,7 @@ const dayMs = 86400000;
 const iso = date => date.toISOString().slice(0,10);
 const now = new Date(iso(new Date(Date.now()+8*3600000))+'T00:00:00Z');
 let mode='days30', offset=0, data;
+const warPeriodModes=['days30','week','month','year'];
 let category='war';
 let warReport='overview';
 let cwlOffset=0;
@@ -52,6 +53,7 @@ const views={
 function bounds() {
   const y=now.getUTCFullYear(), m=now.getUTCMonth();
   if(isCwlReport())return [new Date(Date.UTC(y,m+cwlOffset,1)),new Date(Date.UTC(y,m+cwlOffset+1,1))];
+  if(mode==='year')return [new Date(Date.UTC(y+offset,0,1)),new Date(Date.UTC(y+offset+1,0,1))];
   if(mode==='days30'){
     const end=now.getTime()+dayMs+offset*30*dayMs;
     return [new Date(end-30*dayMs),new Date(end)];
@@ -458,11 +460,17 @@ function render(){
   if(overview){renderOverview();return;}
   const [start,end]=bounds(), lo=iso(start), hi=iso(end);
   const cwl=isCwlReport();
-  el('range').textContent=cwl?lo.slice(0,7):lo+' ～ '+iso(new Date(+end-dayMs));
-  for(const type of ['days30','week','month'])el(type).setAttribute('aria-pressed',mode===type);
+  const annual=!cwl&&mode==='year';
+  el('range').textContent=cwl?lo.slice(0,7):annual?lo.slice(0,4)+' 年':lo+' ～ '+iso(new Date(+end-dayMs));
+  for(const type of warPeriodModes)el(type).setAttribute('aria-pressed',mode===type);
   el('prev').setAttribute('aria-label',mode==='days30'?'前 30 天':'上一期');
   el('next').setAttribute('aria-label',mode==='days30'?'後 30 天':'下一期');
   el('next').disabled=(cwl?cwlOffset:offset)>=0;
+  el('prev').disabled=annual&&Boolean(data.historyStart)&&lo<=data.historyStart;
+  if(annual){
+    el('prev').setAttribute('aria-label','上一年');
+    el('next').setAttribute('aria-label','下一年');
+  }
   if(cwl){
     el('prev').setAttribute('aria-label','上一月');
     el('next').setAttribute('aria-label','下一月');
@@ -525,6 +533,9 @@ function render(){
   const q=el('search').value.trim().toLowerCase();
   const matches=list.filter(r=>(r.name+' '+r.tag).toLowerCase().includes(q)).sort(compareRows);
   el('count').textContent=matches.length+' 位成員 · '+(category==='war'?(cwl?'本月 CWL · ':'CWL 候選 '+leaders.length+' / 15 人 · ')+'依進攻與防守總積分，'+scoredAttacks+' / '+attacks+' 次攻擊可計分':'依本期紀錄排序');
+  if(annual&&data.historyStart&&data.historyStart>lo){
+    el('count').textContent+=' · 該年度僅回補 '+data.historyStart+' 起的戰績';
+  }
   el('rows').replaceChildren();el('empty').hidden=matches.length>0;
   for(const r of matches){
     const tr=document.createElement('tr'),name=node('td','');const playerName=node('span',r.name);playerName.className=[...r.name].length>12?'member-name member-name-long':'member-name';name.append(playerName,node('small',r.tag));
@@ -547,7 +558,7 @@ function render(){
   }
   labelTableCells(el('rows'),columnKeys[category].map(key=>labels[key]));
 }
-for(const type of ['days30','week','month'])el(type).onclick=()=>{mode=type;offset=0;render();};
+for(const type of warPeriodModes)el(type).onclick=()=>{mode=type;offset=0;render();};
 function moveReportPeriod(step){
   if(isCwlReport())cwlOffset=step===0?0:cwlOffset+step;
   else offset=step===0?0:offset+step;
