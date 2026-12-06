@@ -116,9 +116,21 @@ function pointTableRow({event,points},attack){
   tr.append(starCell);
   const percent=Number.isFinite(event.destructionPercentage)?event.destructionPercentage+'%':'—';
   tr.append(node('td',percent));
-  if(attack)tr.append(node('td',event.opponentClan||'—'));
   const opponent=node('td','');
-  opponent.append(node('span',event.opponentName||'對手'),node('small',event.day));
+  if(attack){
+    const opponentHead=document.createElement('div');
+    opponentHead.className='point-opponent-head';
+    opponentHead.append(node('span',event.opponentName||'對手'));
+    if(event.opponentClan){
+      const clan=node('span',event.opponentClan);
+      clan.className='point-clan-badge';
+      opponentHead.append(clan);
+    }
+    opponent.append(opponentHead);
+  }else{
+    opponent.append(node('span',event.opponentName||'對手'));
+  }
+  opponent.append(node('small',event.day));
   tr.append(opponent);
   const level=attack?event.defenderTownhall:event.opponentTownhall;
   const position=attack?event.defenderMapPosition:event.opponentMapPosition;
