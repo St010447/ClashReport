@@ -5,6 +5,9 @@ const now = new Date(iso(new Date(Date.now()+8*3600000))+'T00:00:00Z');
 let mode='days30', offset=0, data;
 let category='war';
 const sorting={war:[{key:'contribution',direction:-1}],raid:[{key:'raid',direction:-1}],games:[{key:'games',direction:-1}]};
+const pointSorting={attack:[],defense:[]};
+const pointSortKeys=['stars','percent','name','rank','townHall','points'];
+let activePointRow=null;
 
 
 const columnKeys={war:['name','townHall','attacks','war','triples','defenseTriples','attackPoints','defensePoints','contribution','pointsRank'],raid:['name','raid'],games:['name','games']};
@@ -141,6 +144,52 @@ function pointTableRow({event,points},attack){
   tr.append(score);
   return tr;
 }
+function pointSortValue(entry,type,key){
+  const {event,points}=entry;
+  if(key==='stars')return type==='attack'?event.value:3-event.value;
+  if(key==='percent')return Number.isFinite(event.destructionPercentage)?event.destructionPercentage:null;
+  if(key==='name')return event.opponentName||null;
+  if(key==='rank')return type==='attack'?event.defenderMapPosition:event.opponentMapPosition;
+  if(key==='townHall')return type==='attack'?event.defenderTownhall:event.opponentTownhall;
+  return points;
+}
+function comparePointEntries(a,b,type){
+  for(const {key,direction} of pointSorting[type]){
+    const av=pointSortValue(a,type,key),bv=pointSortValue(b,type,key);
+    if(av==null&&bv==null)continue;
+    if(av==null)return 1;
+    if(bv==null)return -1;
+    const difference=typeof av==='string'?av.localeCompare(bv,'zh-TW'):av-bv;
+    if(difference)return difference*direction;
+  }
+  return b.event.day.localeCompare(a.event.day);
+}
+function renderPointTable(type){
+  const entries=activePointRow.pointEntries.filter(x=>x.event.kind===(type==='attack'?'war':'defense'));
+  entries.sort((a,b)=>comparePointEntries(a,b,type));
+  el('points-'+type+'-count').textContent=entries.length+(type==='attack'?' 次':' 場');
+  el('points-'+type+'-rows').replaceChildren(...entries.map(x=>pointTableRow(x,type==='attack')));
+  el('points-'+type+'-empty').hidden=entries.length>0;
+  const buttons=document.querySelectorAll('.points-'+type+'-table .point-sort');
+  buttons.forEach((button,index)=>{
+    const order=pointSorting[type].findIndex(rule=>rule.key===pointSortKeys[index]);
+    const rule=pointSorting[type][order];
+    const label=button.dataset.label;
+    button.textContent=label+(rule?' '+(rule.direction===1?'▲':'▼')+' '+(order+1):'');
+    button.setAttribute('aria-label',label+(rule?'，第 '+(order+1)+' 優先，'+(rule.direction===1?'升冪':'降冪'):'，點選排序'));
+    if(rule)button.parentElement.setAttribute('aria-sort',pointSorting[type].length>1?'other':rule.direction===1?'ascending':'descending');
+    else button.parentElement.removeAttribute('aria-sort');
+  });
+}
+function changePointSort(type,key,add){
+  const existing=pointSorting[type].find(rule=>rule.key===key);
+  const direction=existing?-existing.direction:['name','rank'].includes(key)?1:-1;
+  if(add){
+    if(existing)existing.direction=direction;
+    else pointSorting[type].push({key,direction});
+  }else pointSorting[type]=[{key,direction}];
+  renderPointTable(type);
+}
 function showPointsDialog(r){
   const dialog=el('points-dialog');
   el('points-title').textContent=r.name+'｜總積分明細';
@@ -148,15 +197,9 @@ function showPointsDialog(r){
   el('points-attack').textContent=fmt(r.attackPoints);
   el('points-defense').textContent=fmt(r.defensePoints);
   el('points-total').textContent=fmt(contribution(r));
-  const entries=r.pointEntries.slice().sort((a,b)=>b.event.day.localeCompare(a.event.day));
-  const attacks=entries.filter(x=>x.event.kind==='war');
-  const defenses=entries.filter(x=>x.event.kind==='defense');
-  el('points-attack-count').textContent=attacks.length+' 次';
-  el('points-defense-count').textContent=defenses.length+' 場';
-  el('points-attack-rows').replaceChildren(...attacks.map(x=>pointTableRow(x,true)));
-  el('points-defense-rows').replaceChildren(...defenses.map(x=>pointTableRow(x,false)));
-  el('points-attack-empty').hidden=attacks.length>0;
-  el('points-defense-empty').hidden=defenses.length>0;
+  activePointRow=r;
+  renderPointTable('attack');
+  renderPointTable('defense');
   dialog.showModal();
 }
 function rateCell(triples,attempts,lowerIsBetter){
@@ -291,5 +334,15 @@ async function load(force=false){
 el('refresh').onclick=()=>load(true);
 el('points-close').onclick=()=>el('points-dialog').close();
 el('points-dialog').onclick=event=>{if(event.target===el('points-dialog'))el('points-dialog').close();};
+for(const type of ['attack','defense']){
+  document.querySelectorAll('.points-'+type+'-table th').forEach((th,index)=>{
+    const label=th.textContent.trim();
+    const button=node('button',label);
+    button.type='button';button.className='point-sort';button.dataset.label=label;
+    button.setAttribute('aria-label',label+'，點選排序');
+    button.onclick=event=>changePointSort(type,pointSortKeys[index],event.shiftKey);
+    th.replaceChildren(button);
+  });
+}
 load();
 

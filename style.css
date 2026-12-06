@@ -874,22 +874,9 @@ th[aria-sort] {
   font-weight: 700;
   line-height: 1.4;
 }
-.point-sort {
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  font: inherit;
-  font-weight: 700;
-  cursor: pointer;
-}
-.point-sort:hover,
-.point-sort:focus-visible {
-  color: #f1d18a;
-}
-.point-sort:focus-visible {
-  outline: 2px solid #e6c780;
-  outline-offset: 2px;
-}
+.points-sort-help { margin: -12px 26px 18px; color: #abc0cb; font-size: .82rem; }
+.points-table th { padding: 0; }
+.point-sort { display: block; width: 100%; min-height: 42px; padding: 10px 12px; border: 0; border-radius: 0; background: transparent; color: inherit; font-size: inherit; font-weight: 700; text-align: inherit; white-space: nowrap; }
+.point-sort:hover { background: #31505b; color: #f1d18a; }
+.point-sort:focus-visible { outline: 2px solid #e6c780; outline-offset: -2px; }
+@media (max-width: 700px) { .points-sort-help { margin-left: 16px; margin-right: 16px; } .point-sort { padding: 9px 10px; } }
