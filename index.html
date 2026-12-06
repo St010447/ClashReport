@@ -24,10 +24,11 @@
                     id="week">週報</button><button id="month">月報</button></div>
         </section>
         <nav class="switch war-report-tabs" aria-label="戰爭報表">
-            <button id="report-war" type="button" aria-pressed="true" aria-controls="detail">一般部落戰</button>
+            <button id="report-overview" type="button" aria-pressed="true" aria-controls="overview">總覽</button>
+            <button id="report-war" type="button" aria-pressed="false" aria-controls="detail">一般部落戰</button>
             <button id="report-cwl" type="button" aria-pressed="false" aria-controls="detail">CWL</button>
         </nav>
-        <div class="period"><button id="prev" aria-label="上一期">‹</button><strong id="range"></strong><button id="next"
+        <div class="period" id="report-period" hidden><button id="prev" aria-label="上一期">‹</button><strong id="range"></strong><button id="next"
                 aria-label="下一期">›</button><button id="today">本期</button></div>
         <section id="cards" aria-label="選擇成員表現類別" hidden>
             <button class="card" id="war" aria-controls="detail" style="--accent:#e6c780"><small>部落戰 ·
@@ -37,7 +38,30 @@
             <button class="card" id="games" aria-controls="detail" style="--accent:#b8abed"><small>部落競賽 ·
                     積分</small><strong>—</strong><span></span></button>
         </section>
-        <section id="war-summary" class="war-summary" aria-label="部落戰摘要"></section>
+        <section id="overview" class="panel" aria-labelledby="overview-title">
+            <div class="toolbar"><div><h2 id="overview-title">成員積分總覽</h2><small id="overview-period"></small></div></div>
+            <div id="overview-podiums" aria-label="積分前三名"></div>
+            <p class="sort-help">點欄名排序，按住 Shift 可加入多欄排序。</p>
+            <div class="scroll"><table id="overview-table" aria-labelledby="overview-title">
+                <colgroup span="2"></colgroup><colgroup span="2"></colgroup>
+                <colgroup span="3"></colgroup><colgroup span="3"></colgroup>
+                <thead><tr class="overview-column-groups">
+                    <th scope="colgroup" colspan="2">成員資料</th>
+                    <th scope="colgroup" colspan="2">一般部落戰</th>
+                    <th scope="colgroup" colspan="3">CWL</th>
+                    <th scope="colgroup" colspan="3">綜合表現</th>
+                </tr><tr class="overview-sort-headings">
+                    <th scope="col">成員</th><th scope="col">大本營</th>
+                    <th scope="col">近 30 天積分</th><th scope="col">一般戰排名</th>
+                    <th scope="col">CWL 積分</th><th scope="col">CWL 排名</th>
+                    <th scope="col">CWL 漏打</th><th scope="col">新增戰星</th>
+                    <th scope="col">總積分</th><th scope="col" aria-sort="ascending">總排名</th>
+                </tr></thead>
+                <tbody id="overview-rows"></tbody>
+            </table></div>
+            <footer>總積分為近 30 天一般部落戰積分與該季 CWL 積分相加。新增戰星合計兩段期間已有完整出手順序的進攻。— 表示沒有可用紀錄。總積分同分時，依有效進攻次數、玩家標籤排列。</footer>
+        </section>
+        <section id="war-summary" class="war-summary" aria-label="部落戰摘要" hidden></section>
         <section class="panel" id="detail" aria-labelledby="title">
             <div class="toolbar">
                 <div>
@@ -63,15 +87,15 @@
                     <div class="war-formula-grid">
                         <div class="war-formula">
                             <h3>進攻積分</h3>
-                            <p class="war-equation">新增星數 × 對手大本營等級 ＋ 排名倒序</p>
-                            <p>排名倒序 ＝ 單方參戰人數 − 對手順位 ＋ 1</p>
+                            <p class="war-equation">新增星數 × 對手大本營等級 ＋ 對手強度</p>
+                            <p>對手強度 ＝ 單方參戰人數 − 對手順位 ＋ 1</p>
                             <p>新增星數以出手前該目標的最高星數為基準。沒有新增星數仍有排名基本分。</p>
                         </div>
                         <div class="war-formula">
                             <h3>防守積分</h3>
-                            <p class="war-equation">守住星數 × 自己大本營等級</p>
-                            <p>守住星數 ＝ 3 − 本場對手在你身上取得的最高星數</p>
-                            <p>每場結算一次。已上場且確認整場未受攻，視為守住 3 星。</p>
+                            <p class="war-equation">進攻者當場大本營等級 × 守住星數 ＋ 對手強度</p>
+                            <p>守住星數 ＝ 3 − 這一擊被取走的星數</p>
+                            <p>對手強度 ＝ 單方參戰人數 − 進攻者順位 ＋ 1。首次被三星之前，每次成功防守都計分。整場未受攻得 0 分。</p>
                         </div>
                     </div>
                     <p id="war-total-formula" class="war-equation"></p>
@@ -105,7 +129,7 @@
             <div class="points-section-head">
                 <h3 id="points-attack-title">進攻明細</h3><span id="points-attack-count"></span>
             </div>
-            <p class="points-formula-banner">進攻積分＝新增星數 × 對手大本營等級＋排名倒序<small>排名倒序＝單方參戰人數－對手順位＋1。未新增星數仍有基本分。</small></p>
+            <p class="points-formula-banner">進攻積分＝新增星數 × 對手大本營等級＋對手強度<small>對手強度＝單方參戰人數－對手順位＋1。</small></p>
             <div class="points-table-scroll">
                 <table class="points-table points-attack-table">
                     <thead>
@@ -128,7 +152,8 @@
             <div class="points-section-head">
                 <h3 id="points-defense-title">防守明細</h3><span id="points-defense-count"></span>
             </div>
-            <p class="points-formula-banner">防守積分＝守住星數 × 自己大本營等級<small>每場結算一次。守住星數＝3－對手最高星數，整場未受攻視為守住 3 星。</small></p>
+            <label class="points-defense-filter"><input id="show-full-destruction" type="checkbox">顯示摧毀率 100%</label>
+            <p class="points-formula-banner">防守積分＝進攻者當場大本營等級 × 守住星數 ＋ 對手強度<small>守住星數＝3－這一擊被取走的星數。對手強度＝單方參戰人數－進攻者順位＋1。首次被三星前逐次累計，沒有次數上限。</small></p>
             <div class="points-table-scroll">
                 <table class="points-table points-defense-table">
                     <thead>
@@ -147,7 +172,7 @@
             <p id="points-defense-empty" class="points-empty" hidden>本期沒有防守紀錄</p>
         </section>
 
-        <p class="points-footnote">防守表顯示對手該場取得的最高星數。對手名稱下方為戰爭結束日。</p>
+        <p class="points-footnote">防守表顯示每次受攻的星數。首次被三星及後續重打得 0 分。對手名稱下方為戰爭結束日。</p>
     </dialog>
 </body>
 

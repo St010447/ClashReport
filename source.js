@@ -1,6 +1,6 @@
 /* Public ClashKing requests run directly in the visitor's browser. */
 const clanTag='#9092U0LL';
-const cacheKey='clash-report-pages-v12-'+clanTag;
+const cacheKey='clash-report-pages-v15-'+clanTag;
 const cacheLifetime=10*60*1000;
 const apiBase='https://api.clashk.ing/v2/';
 function gameTime(raw){
@@ -18,7 +18,7 @@ async function request(route,optional=false){
 function readCache(){
   try {
     const saved=JSON.parse(localStorage.getItem(cacheKey));
-    return saved?.version===12 && saved.tag===clanTag?saved:null;
+    return saved?.version===15 && saved.tag===clanTag?saved:null;
   }catch{return null;}
 }
 function isCwlWar(war){
@@ -51,7 +51,7 @@ async function fetchReport(onProgress){
   const start=new Date();
   start.setUTCDate(1);start.setUTCMonth(start.getUTCMonth()-11);start.setUTCHours(0,0,0,0);
   const currentSeason=eventDay(new Date().toISOString()).slice(0,7);
-  const report={version:12,live:true,tag:clanTag,name:clan.name,
+  const report={version:15,live:true,tag:clanTag,name:clan.name,
     members:Object.fromEntries(roster.map(m=>[m.tag,m.name])),
     townHalls:Object.fromEntries(roster.map(m=>[m.tag,m.townHallLevel])),
     events:[],historyStart:start.toISOString().slice(0,10),warnings:['首都突襲、部落競賽尚未連接資料。']};
@@ -87,6 +87,7 @@ async function fetchReport(onProgress){
         }
       }
       const day=eventDay(war.endTime);
+      const warId=gameTime(war.endTime).getTime();
       if(!cwl)regularWars.set(gameTime(war.endTime).getTime(),day);
       const season=cwl?(seasonMonth(war.season)||eventDay(war.startTime||war.endTime).slice(0,7)):null;
       const previousStars=new Map();
@@ -114,29 +115,29 @@ async function fetchReport(onProgress){
           const target=opponents.get(hit.defenderTag);
           if(!target)continue;
           events.set(['war',war.endTime,own.tag,member.tag,hit.order].join('/'),{
-            player:member.tag,day,season,kind:'war',value:hit.stars,destructionPercentage:hit.destructionPercentage,
+            player:member.tag,day,season,warId,kind:'war',value:hit.stars,destructionPercentage:hit.destructionPercentage,
             opponentName:target.name,opponentClan:enemy.name,
             addedStars:addedStars.get(hit),defenderTownhall:target.townhallLevel,
             defenderMapPosition:target.mapPosition,warSize:war.teamSize});
         }
-        const warId=gameTime(war.endTime).getTime();
         const defenses=incoming.get(member.tag)??[];
-        if(member.opponentAttacks===0&&!member.bestOpponentAttack&&defenses.length===0&&
-          Number.isInteger(member.townhallLevel)&&member.townhallLevel>0){
-          events.set(['defenseBonus',warId,member.tag].join('/'),{
-            player:member.tag,day,season,warId,kind:'defenseBonus',
-            value:3,ownTownHall:member.townhallLevel,opponentClan:enemy.name
+        const completeDefense=(!Number.isInteger(member.opponentAttacks)||member.opponentAttacks===defenses.length)&&
+          new Set(defenses.map(({hit})=>hit.order)).size===defenses.length&&
+          defenses.every(({hit})=>Number.isInteger(hit.order)&&hit.order>0&&Number.isInteger(hit.stars)&&hit.stars>=0&&hit.stars<=3);
+        let tripled=false;
+        defenses.sort((a,b)=>a.hit.order-b.hit.order);
+        for(const [index,{hit,attacker}] of defenses.entries()){
+          const value=3-hit.stars;
+          events.set(['defense',warId,member.tag,hit.order,index].join('/'),{
+            player:member.tag,day,season,warId,kind:'defense',value,destructionPercentage:hit.destructionPercentage,
+            eligible:completeDefense?!tripled&&value>0:null,
+            defenseNumber:completeDefense?index+1:null,
+            defenseCount:completeDefense?defenses.length:null,
+            opponentName:attacker.name,opponentClan:enemy.name,
+            opponentTownhall:attacker.townhallLevel,opponentMapPosition:attacker.mapPosition,warSize:war.teamSize
           });
+          if(value===0)tripled=true;
         }
-        const best=member.bestOpponentAttack??
-          ((!Number.isInteger(member.opponentAttacks)||member.opponentAttacks===defenses.length)
-            ?defenses.sort((a,b)=>b.hit.stars-a.hit.stars||b.hit.destructionPercentage-a.hit.destructionPercentage)[0]?.hit:null);
-        const attacker=best?opponents.get(best.attackerTag):null;
-        if(best)events.set(['defense',warId,member.tag].join('/'),{
-          player:member.tag,day,season,kind:'defense',value:3-best.stars,destructionPercentage:best.destructionPercentage,
-          warId,ownTownHall:member.townhallLevel,
-          opponentName:attacker?.name,opponentClan:enemy.name,
-          opponentTownhall:attacker?.townhallLevel,opponentMapPosition:attacker?.mapPosition,warSize:war.teamSize});
       }
     }
     onProgress('已讀取 '+pages+' 頁戰績、'+events.size+' 筆進攻與防守紀錄…');

@@ -4,7 +4,7 @@ const iso = date => date.toISOString().slice(0,10);
 const now = new Date(iso(new Date(Date.now()+8*3600000))+'T00:00:00Z');
 let mode='days30', offset=0, data;
 let category='war';
-let warReport='war';
+let warReport='overview';
 let cwlOffset=0;
 const isCwlReport=()=>warReport==='cwl';
 const sorting={war:[{key:'contribution',direction:-1}],raid:[{key:'raid',direction:-1}],games:[{key:'games',direction:-1}]};
@@ -45,7 +45,7 @@ function compareRows(a,b){
   return a.name.localeCompare(b.name,'zh-TW')||a.tag.localeCompare(b.tag);
 }
 const views={
-  war:{title:'部落戰表現',columns:['大本營','攻擊次數','攻擊戰星','平均進攻','平均防守','進攻積分','防守積分','總積分','積分排名'],values:r=>[townHallCell(r.townHall),warMetricCell(r.attacks||null,'attempts'),warStarsCell(r.war),averageStars(r.war,r.attacks),averageStars(r.defense,r.defenses),warMetricCell(r.scoredAttacks?r.attackPoints:null,'attack'),warMetricCell(r.scoredDefenses?r.defensePoints:null,'defense'),contributionCell(r),r.pointsRank?'#'+r.pointsRank:'—'],note:'積分排名包含本期有可計分紀錄的成員，同分依有效進攻次數、玩家標籤排列。有可計分進攻或防守紀錄者依總積分列入前 15 位 CWL 候選。缺等級、順位或戰爭人數時不計分。一般部落戰與 CWL 分開統計。進攻與防守回補近 12 個曆月的已收錄紀錄，較早月份可能不完整。'},
+  war:{title:'部落戰表現',columns:['大本營','攻擊次數','攻擊戰星','平均進攻','平均防守','進攻積分','防守積分','總積分','積分排名'],values:r=>[townHallCell(r.townHall),warMetricCell(r.attacks||null,'attempts'),warStarsCell(r.war),averageStars(r.war,r.attacks,'attack'),averageStars(r.defense,r.defenses,'defense'),warMetricCell(r.scoredAttacks?r.attackPoints:null,'attack'),warMetricCell(r.scoredDefenses?r.defensePoints:null,'defense'),contributionCell(r),r.pointsRank?'#'+r.pointsRank:'—'],note:'積分排名包含本期有可計分紀錄的成員，同分依有效進攻次數、玩家標籤排列。有可計分進攻或防守紀錄者依總積分列入前 15 位 CWL 候選。缺等級、順位或戰爭人數時不計分。一般部落戰與 CWL 分開統計。進攻與防守回補近 12 個曆月的已收錄紀錄，較早月份可能不完整。'},
   raid:{title:'首都突襲成員明細',columns:['掠奪首都金幣'],values:r=>[fmt(r.raid)],note:'依突襲週末結束日統計。'},
   games:{title:'部落競賽成員明細',columns:['競賽積分'],values:r=>[fmt(r.games)],note:'依本期已記錄的積分增量統計。'}
 };
@@ -61,6 +61,13 @@ function bounds() {
   return [new Date(monday),new Date(monday+7*dayMs)];
 }
 function node(tag,content){const n=document.createElement(tag);n.textContent=content;return n;}
+function labelTableCells(body,headings){
+  for(const row of body.rows){
+    for(const [index,cell] of Array.from(row.cells).entries()){
+      if(headings[index])cell.title=headings[index];
+    }
+  }
+}
 const warIconPaths={
   attempts:'M3 3h4l13 13-4 4L3 7z M21 3h-4l-5 5 M21 3v4l-5 5 M3 21l5-5 M5 14l5 5 M14 14l5 5 M18 18l3 3',
   attack:'M4 20l5-5 M7 13l4 4 M9 15L20 4h-5L7 12',
@@ -118,9 +125,13 @@ function attackScore(event){
 const missedAttackPenalty=30;
 function hasPointRecord(r){return r.scoredAttacks||r.scoredDefenses||r.missedAttacks.length;}
 function contribution(r){return r.attackPoints+r.defensePoints-r.missedAttacks.length*missedAttackPenalty;}
-function defenseScore({value,ownTownHall}){
-  if(!Number.isInteger(value)||value<0||value>3||!Number.isInteger(ownTownHall)||ownTownHall<1)return null;
-  return value*ownTownHall;
+function defenseScore({value,eligible,opponentTownhall,opponentMapPosition,warSize}){
+  if(eligible===false)return 0;
+  if(eligible!==true||!Number.isInteger(value)||value<1||value>3)return null;
+  if(!Number.isInteger(opponentTownhall)||opponentTownhall<1)return null;
+  if(!Number.isInteger(warSize)||!Number.isInteger(opponentMapPosition)||
+    opponentMapPosition<1||opponentMapPosition>warSize)return null;
+  return opponentTownhall*value+warSize-opponentMapPosition+1;
 }
 function contributionCell(r){
   if(!hasPointRecord(r))return '—';
@@ -128,7 +139,7 @@ function contributionCell(r){
   button.type='button';
   button.className='contribution';
   button.setAttribute('aria-label',r.name+' 總積分 '+fmt(contribution(r))+'，查看計分明細');
-  button.append(node('b',fmt(contribution(r))),node('small',r.scoredAttacks+' 次進攻 / '+r.defenses+' 場受攻'));
+  button.append(node('b',fmt(contribution(r))),node('small',r.scoredAttacks+' 次進攻 / '+r.defenses+' 次受攻'));
   button.onclick=()=>showPointsDialog(r);
   return button;
 }
@@ -145,14 +156,6 @@ function pointStars(count,label){
 }
 function pointTableRow({event,points},attack){
   const tr=document.createElement('tr');
-  if(event.kind==='defenseBonus'){
-    const opponent=node('td',event.opponentClan||'對手部落');
-    opponent.append(node('small',event.day));
-    const score=node('td',fmt(points));
-    score.className='point-score';
-    tr.append(node('td','未受攻獎勵'),node('td','—'),opponent,node('td','—'),node('td','—'),score);
-    return tr;
-  }
   const stars=attack?event.value:3-event.value;
   const starCell=document.createElement('td');
   starCell.append(pointStars(stars,attack?'獲得':'被取'));
@@ -173,6 +176,11 @@ function pointTableRow({event,points},attack){
     opponent.append(opponentHead);
   }else{
     opponent.append(node('span',event.opponentName||'對手'));
+    const sequence=node('span',event.defenseNumber==null
+      ?'受攻順序未知'
+      :'第 '+event.defenseNumber+' 次受攻／共 '+event.defenseCount+' 次');
+    sequence.className='defense-sequence';
+    opponent.append(sequence);
   }
   opponent.append(node('small',event.day));
   tr.append(opponent);
@@ -187,7 +195,6 @@ function pointTableRow({event,points},attack){
 }
 function pointSortValue(entry,type,key){
   const {event,points}=entry;
-  if(event.kind==='defenseBonus')return key==='points'?points:key==='name'?event.opponentClan:null;
   if(key==='stars')return type==='attack'?event.value:3-event.value;
   if(key==='percent')return Number.isFinite(event.destructionPercentage)?event.destructionPercentage:null;
   if(key==='name')return event.opponentName||null;
@@ -207,14 +214,25 @@ function comparePointEntries(a,b,type){
   return b.event.day.localeCompare(a.event.day);
 }
 function renderPointTable(type){
-  const entries=activePointRow.pointEntries.filter(({event})=>type==='attack'
-    ?event.kind==='war':event.kind==='defense'||event.kind==='defenseBonus');
+  const allEntries=activePointRow.pointEntries.filter(({event})=>type==='attack'
+    ?event.kind==='war':event.kind==='defense');
+  const entries=type==='defense'&&!el('show-full-destruction').checked
+    ?allEntries.filter(({event})=>event.destructionPercentage!==100):allEntries;
   entries.sort((a,b)=>comparePointEntries(a,b,type));
-  const bonuses=entries.filter(({event})=>event.kind==='defenseBonus').length;
-  el('points-'+type+'-count').textContent=(entries.length-bonuses)+' 次'+(bonuses?' · '+bonuses+' 場未受攻':'');
-  el('points-'+type+'-rows').replaceChildren(...entries.map(x=>pointTableRow(x,type==='attack')));
+  const hiddenCount=allEntries.length-entries.length;
+  el('points-'+type+'-count').textContent=entries.length+' 次'+(hiddenCount?' · 已隱藏 '+hiddenCount+' 次':'');
+  const warIds=[...new Set(activePointRow.pointEntries.map(({event})=>event.warId))].sort((a,b)=>b-a);
+  const warColors=new Map(warIds.map((id,index)=>[id,index%2]));
+  el('points-'+type+'-rows').replaceChildren(...entries.map(entry=>{
+    const row=pointTableRow(entry,type==='attack');
+    row.classList.add('point-war-tone-'+warColors.get(entry.event.warId));
+    return row;
+  }));
   el('points-'+type+'-empty').hidden=entries.length>0;
+  if(type==='defense')el('points-defense-empty').textContent=hiddenCount
+    ?'目前沒有顯示的防守紀錄，可勾選「顯示摧毀率 100%」查看。':'本期沒有防守紀錄';
   const buttons=document.querySelectorAll('.points-'+type+'-table .point-sort');
+  labelTableCells(el('points-'+type+'-rows'),Array.from(buttons,button=>button.dataset.label));
   buttons.forEach((button,index)=>{
     const order=pointSorting[type].findIndex(rule=>rule.key===pointSortKeys[index]);
     const rule=pointSorting[type][order];
@@ -258,42 +276,16 @@ function showPointsDialog(r){
   renderPointTable('defense');
   dialog.showModal();
 }
-function averageStars(stars,count){
-  return count?warStarsCell((stars/count).toFixed(2)):'—';
+function averageStars(stars,count,type){
+  return count?warMetricCell((stars/count).toFixed(2),type):'—';
 }
-function render(){
-  if(!data)return;
-  const [start,end]=bounds(), lo=iso(start), hi=iso(end);
-  const cwl=isCwlReport();
-  el('range').textContent=cwl?lo.slice(0,7):lo+' ～ '+iso(new Date(+end-dayMs));
-  el('war-period-modes').hidden=cwl;
-  el('report-war').setAttribute('aria-pressed',!cwl);
-  el('report-cwl').setAttribute('aria-pressed',cwl);
-  for(const type of ['days30','week','month'])el(type).setAttribute('aria-pressed',mode===type);
-  el('prev').setAttribute('aria-label',mode==='days30'?'前 30 天':'上一期');
-  el('next').setAttribute('aria-label',mode==='days30'?'後 30 天':'下一期');
-  el('next').disabled=(cwl?cwlOffset:offset)>=0;
-  if(cwl){
-    el('prev').setAttribute('aria-label','上一月');
-    el('next').setAttribute('aria-label','下一月');
-  }
-  const onField=new Set((data.cwlLineups??[]).filter(lineup=>lineup.expires>Date.now()).flatMap(lineup=>lineup.tags));
+function collectWarRows(cwl,lo,hi){
   const rows=new Map(Object.entries(data.members).map(([tag,name])=>[tag,{tag,name,townHall:data.townHalls?.[tag]??null,war:null,raid:null,games:null,attacks:0,triples:0,defenses:0,scoredAttacks:0,attackPoints:0,scoredDefenses:0,defensePoints:0,pointEntries:[],missedAttacks:[]}]));
-  const defenseKey=e=>JSON.stringify([e.warId,e.player]);
-  const attacked=new Set(data.events.filter(e=>e.kind==='defense').map(defenseKey));
   for(const e of data.events){
     const row=rows.get(e.player);
     if(!row || (cwl?e.season!==lo.slice(0,7):e.season||e.day<lo||e.day>=hi))continue;
     if(e.kind==='missedAttack'){
       row.missedAttacks.push(e);
-      continue;
-    }
-    if(e.kind==='defenseBonus'){
-      if(!attacked.has(defenseKey(e))){
-        row.scoredDefenses++;
-        row.defensePoints+=defenseScore(e);
-        row.pointEntries.push({event:e,points:defenseScore(e)});
-      }
       continue;
     }
     row[e.kind]=(row[e.kind]??0)+e.value;
@@ -305,7 +297,6 @@ function render(){
     }
     if(e.kind==='defense'){
       row.defenses++;
-      const key=defenseKey(e);
       const points=defenseScore(e);
       row.pointEntries.push({event:e,points});
       if(points!==null){
@@ -314,7 +305,144 @@ function render(){
       }
     }
   }
-  const list=[...rows.values()];
+  return [...rows.values()];
+}
+function rankWarRows(list){
+  return list.filter(hasPointRecord)
+    .sort((a,b)=>contribution(b)-contribution(a)||b.scoredAttacks-a.scoredAttacks||a.tag.localeCompare(b.tag))
+    .map((row,index)=>{row.pointsRank=index+1;return row;});
+}
+let overviewSort=[{column:9,direction:1}];
+const overviewSortValues=[
+  row=>row.war.name,row=>row.war.townHall,
+  row=>row.war.pointsRank?contribution(row.war):null,row=>row.war.pointsRank,
+  row=>row.cwl?.pointsRank?contribution(row.cwl):null,row=>row.cwl?.pointsRank,
+  row=>row.missed,row=>row.addedStars,row=>row.total,row=>row.rank
+];
+function compareOverviewRows(a,b){
+  for(const {column,direction} of overviewSort){
+    const value=overviewSortValues[column];
+    const left=value(a),right=value(b);
+    if(left==null&&right==null)continue;
+    if(left==null)return 1;
+    if(right==null)return -1;
+    const difference=typeof left==='string'?left.localeCompare(right,'zh-TW'):left-right;
+    if(difference)return difference*direction;
+  }
+  return (a.rank??Infinity)-(b.rank??Infinity)||a.war.tag.localeCompare(b.war.tag);
+}
+function overviewPodium(title,entries,trophies=false){
+  const section=node('section','');
+  section.className='overview-podium';
+  section.append(node('h3',title));
+  if(!entries.length){section.append(node('p','暫無可排名紀錄'));return section;}
+  const list=node('ol','');
+  entries.slice(0,3).forEach(({name,points},index)=>{
+    const item=node('li','');
+    const award=node('span',trophies?'🏆':['🥇','🥈','🥉'][index]);
+    award.className='podium-award'+(trophies?' podium-trophy podium-'+(index+1):'');
+    award.setAttribute('aria-hidden','true');
+    const label=node('span',name);
+    label.className='podium-name';
+    item.append(award,label,node('strong',fmt(points)+' 分'));
+    list.append(item);
+  });
+  section.append(list);
+  return section;
+}
+function renderOverview(){
+  const lo=iso(new Date(+now-29*dayMs));
+  const hi=iso(new Date(+now+dayMs));
+  const latestSeason=data.events.reduce((latest,event)=>
+    event.season&&event.season>latest?event.season:latest,'');
+  const regular=collectWarRows(false,lo,hi);
+  const league=latestSeason?collectWarRows(true,latestSeason+'-01',null):[];
+  const regularRanked=rankWarRows(regular);
+  const leagueRanked=rankWarRows(league);
+  const leagueByTag=new Map(league.map(row=>[row.tag,row]));
+  const combined=regular.map(war=>{
+    const cwl=leagueByTag.get(war.tag);
+    const recorded=Boolean(war.pointsRank||cwl?.pointsRank);
+    const total=recorded?contribution(war)+(cwl?contribution(cwl):0):null;
+    const entries=[...war.pointEntries,...(cwl?.pointEntries??[])];
+    const knownStars=entries.filter(({event})=>event.kind==='war'&&Number.isInteger(event.addedStars));
+    const addedStars=knownStars.length?knownStars.reduce((sum,{event})=>sum+event.addedStars,0):null;
+    const missed=cwl?.pointsRank||cwl?.pointEntries.length?cwl.missedAttacks.length:null;
+    return {war,cwl,total,addedStars,missed,scoredAttacks:war.scoredAttacks+(cwl?.scoredAttacks??0)};
+  }).sort((a,b)=>(a.total===null)-(b.total===null)||b.total-a.total||
+    b.scoredAttacks-a.scoredAttacks||a.war.tag.localeCompare(b.war.tag));
+  el('overview-period').textContent='一般部落戰 '+lo+' ～ '+iso(now)+' · CWL '+(latestSeason||'尚無輪次紀錄');
+  const rank=row=>row?.pointsRank?'#'+row.pointsRank:'—';
+  const score=row=>row?.pointsRank?fmt(contribution(row)):'—';
+  combined.forEach((row,index)=>{row.rank=row.total===null?null:index+1;});
+  const podiumRows=rows=>rows.slice(0,3).map(row=>({name:row.name,points:contribution(row)}));
+  el('overview-podiums').replaceChildren(
+    overviewPodium('一般部落戰前三名',podiumRows(regularRanked)),
+    overviewPodium('CWL 前三名',podiumRows(leagueRanked)),
+    overviewPodium('總排名前三名',combined.filter(row=>row.rank).slice(0,3)
+      .map(row=>({name:row.war.name,points:row.total})),true)
+  );
+  combined.sort(compareOverviewRows);
+  const headings=Array.from(document.querySelectorAll('#overview-table .overview-sort-headings th'));
+  headings.forEach((th,column)=>{
+    const label=th.dataset.label??=th.textContent;
+    const index=overviewSort.findIndex(rule=>rule.column===column);
+    const rule=overviewSort[index];
+    const button=th.firstElementChild??node('button','');
+    button.type='button';
+    button.className='column-sort';
+    button.textContent=label+(rule?' '+(rule.direction===1?'▲':'▼')+' '+(index+1):'');
+    if(index===0)th.setAttribute('aria-sort',rule.direction===1?'ascending':'descending');
+    else th.removeAttribute('aria-sort');
+    button.onclick=event=>{
+      const direction=rule?-rule.direction:[0,3,5,6,9].includes(column)?1:-1;
+      if(!event.shiftKey)overviewSort=[{column,direction}];
+      else if(rule)rule.direction=direction;
+      else overviewSort.push({column,direction});
+      renderOverview();
+    };
+    if(!button.parentElement)th.replaceChildren(button);
+  });
+  el('overview-rows').replaceChildren(...combined.map(({war,cwl,total,addedStars,missed,rank:totalRank})=>{
+    const tr=node('tr','');
+    const member=node('th',war.name);
+    member.scope='row';
+    member.className=[...war.name].length>12?'member-name-long':'';
+    member.append(node('small',war.tag));
+    const hall=node('td','');
+    hall.append(townHallCell(war.townHall));
+    const totalCell=node('td',fmt(total));
+    totalCell.className='point-score';
+    tr.append(member,hall,node('td',score(war)),node('td',rank(war)),node('td',score(cwl)),node('td',rank(cwl)),
+      node('td',fmt(missed)),node('td',fmt(addedStars)),
+      totalCell,node('td',totalRank===null?'—':'#'+totalRank));
+    return tr;
+  }));
+  labelTableCells(el('overview-rows'),headings.map(th=>th.dataset.label));
+}
+function render(){
+  const overview=warReport==='overview';
+  el('overview').hidden=!overview;
+  el('detail').hidden=overview;
+  el('report-period').hidden=overview;
+  el('war-period-modes').hidden=warReport!=='war';
+  for(const type of ['overview','war','cwl'])el('report-'+type).setAttribute('aria-pressed',warReport===type);
+  if(overview)el('war-summary').hidden=true;
+  if(!data)return;
+  if(overview){renderOverview();return;}
+  const [start,end]=bounds(), lo=iso(start), hi=iso(end);
+  const cwl=isCwlReport();
+  el('range').textContent=cwl?lo.slice(0,7):lo+' ～ '+iso(new Date(+end-dayMs));
+  for(const type of ['days30','week','month'])el(type).setAttribute('aria-pressed',mode===type);
+  el('prev').setAttribute('aria-label',mode==='days30'?'前 30 天':'上一期');
+  el('next').setAttribute('aria-label',mode==='days30'?'後 30 天':'下一期');
+  el('next').disabled=(cwl?cwlOffset:offset)>=0;
+  if(cwl){
+    el('prev').setAttribute('aria-label','上一月');
+    el('next').setAttribute('aria-label','下一月');
+  }
+  const onField=new Set((data.cwlLineups??[]).filter(lineup=>lineup.expires>Date.now()).flatMap(lineup=>lineup.tags));
+  const list=collectWarRows(cwl,lo,hi);
   const active=list.filter(r=>r.attacks);
   const attacks=active.reduce((sum,r)=>sum+r.attacks,0);
   const triples=active.reduce((sum,r)=>sum+r.triples,0);
@@ -322,9 +450,7 @@ function render(){
   const scoredAttacks=active.reduce((sum,r)=>sum+r.scoredAttacks,0);
   const leaders=list.filter(r=>r.scoredAttacks||r.scoredDefenses).sort((a,b)=>contribution(b)-contribution(a)||b.scoredAttacks-a.scoredAttacks||a.tag.localeCompare(b.tag)).slice(0,15);
   const candidateTags=new Set(leaders.map(r=>r.tag));
-  list.filter(hasPointRecord)
-    .sort((a,b)=>contribution(b)-contribution(a)||b.scoredAttacks-a.scoredAttacks||a.tag.localeCompare(b.tag))
-    .forEach((r,index)=>{r.pointsRank=index+1;});
+  rankWarRows(list);
   const summary=el('war-summary');
   summary.hidden=category!=='war';
   summary.classList.toggle('with-war-count',!cwl);
@@ -393,6 +519,7 @@ function render(){
     }
     el('rows').append(tr);
   }
+  labelTableCells(el('rows'),columnKeys[category].map(key=>labels[key]));
 }
 for(const type of ['days30','week','month'])el(type).onclick=()=>{mode=type;offset=0;render();};
 function moveReportPeriod(step){
@@ -403,7 +530,7 @@ function moveReportPeriod(step){
 el('prev').onclick=()=>moveReportPeriod(-1);
 el('next').onclick=()=>moveReportPeriod(1);
 el('today').onclick=()=>moveReportPeriod(0);
-for(const type of ['war','cwl'])el('report-'+type).onclick=()=>{warReport=type;category='war';render();};
+for(const type of ['overview','war','cwl'])el('report-'+type).onclick=()=>{warReport=type;category='war';render();};
 el('search').oninput=render;
 for(const key of Object.keys(views))el(key).onclick=()=>{category=key;render();};
 function showReport(report){
@@ -434,6 +561,7 @@ async function load(force=false){
 }
 el('refresh').onclick=()=>load(true);
 el('points-close').onclick=()=>el('points-dialog').close();
+el('show-full-destruction').onchange=()=>renderPointTable('defense');
 el('points-dialog').onclick=event=>{if(event.target===el('points-dialog'))el('points-dialog').close();};
 for(const type of ['attack','defense']){
   document.querySelectorAll('.points-'+type+'-table th').forEach((th,index)=>{
@@ -445,5 +573,6 @@ for(const type of ['attack','defense']){
     th.replaceChildren(button);
   });
 }
+render();
 load();
 

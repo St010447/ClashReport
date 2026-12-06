@@ -789,7 +789,8 @@ th[aria-sort] {
 .points-table th:last-child {
   text-align: right;
 }
-.points-table tbody tr:nth-child(even) {
+.points-table tbody .point-war-tone-0 { background: #182a33; }
+.points-table tbody .point-war-tone-1 {
   background: #1b3039;
 }
 .point-stars {
@@ -878,6 +879,18 @@ th[aria-sort] {
   line-height: 1.4;
 }
 .points-sort-help { margin: -12px 26px 18px; color: #abc0cb; font-size: .82rem; }
+.points-defense-filter { display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: .85rem; }
+.points-defense-filter input { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: #e6c780; }
+.defense-sequence {
+  display: inline-block;
+  margin-inline-start: 7px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: #34505b;
+  color: #dbeef4;
+  font-size: .75rem;
+  font-weight: 700;
+}
 .war-metric { display: inline-flex; align-items: center; gap: 6px; }
 .war-metric svg {
   width: 16px;
@@ -916,6 +929,31 @@ th[aria-sort] {
 .point-sort:hover { background: #31505b; color: #f1d18a; }
 .war-report-tabs { width: fit-content; }
 #war-period-modes[hidden] { display: none; }
+#report-period[hidden], #detail[hidden], #overview[hidden] { display: none; }
+#overview-table thead th { padding: 0; }
+#overview-table .overview-column-groups th {
+  padding: 8px 12px;
+  text-align: center;
+  background: #213841;
+  color: #e8d39d;
+}
+#overview-table .overview-column-groups th + th { border-inline-start: 1px solid #38535b; }
+#overview-podiums { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin: 0 24px 18px; }
+.overview-podium { padding: 12px; background: #1b3038; border: 1px solid #38535b; border-radius: 9px; }
+.overview-podium h3 { margin: 0 0 8px; font-size: .95rem; }
+.overview-podium ol { margin: 0; padding: 0; list-style: none; }
+.overview-podium li { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.overview-podium strong { margin-inline-start: auto; white-space: nowrap; font-size: .85rem; }
+.podium-name { overflow-wrap: anywhere; min-width: 0; }
+.podium-award { font-size: 1.25rem; line-height: 1.2; }
+.podium-trophy.podium-2 { filter: grayscale(1) brightness(1.25); }
+.podium-trophy.podium-3 { filter: sepia(.6) saturate(1.4) brightness(.78); }
+@media (max-width: 700px) {
+  #overview-podiums { grid-template-columns: 1fr; margin-inline: 16px; }
+}
+#overview-table tbody th { padding: 12px; background: transparent; text-align: left; white-space: normal; overflow-wrap: anywhere; min-width: 110px; max-width: 140px; }
+#overview-table tbody th small { display: block; }
+#overview-table td { padding-inline: 12px; }
 .cwl-lineup-badge {
   display: inline-block;
   margin-top: 4px;
