@@ -1,0 +1,49 @@
+name: 部落戰催刀通知
+
+on:
+  schedule:
+    - cron: "17 * * * *"     # 每小時第 17 分（避開整點尖峰）；GitHub 仍可能延遲
+  workflow_dispatch:         # Actions 分頁可手動執行
+
+permissions:
+  contents: read
+
+concurrency:
+  group: war-notify          # 同時只跑一個，通知紀錄依序傳給下一次執行
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 通知紀錄存在 Actions 快取，不 commit 回 main，避免觸發 Pages 重新部署
+      - name: 讀取通知紀錄
+        uses: actions/cache/restore@v4
+        with:
+          path: notify/state.json
+          key: war-notify-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: war-notify-state-
+
+      - name: 查戰況並發送 Discord 通知
+        env:
+          COC_API_KEY: ${{ secrets.COC_API_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          CLAN_TAGS: ${{ vars.CLAN_TAGS || '#9092U0LL' }}
+          NOTIFY_HOURS: ${{ vars.NOTIFY_HOURS }}
+          NOTIFY_ON_START: ${{ vars.NOTIFY_ON_START }}
+          NOTIFY_ROLE_ID: ${{ vars.NOTIFY_ROLE_ID }}
+        run: node notify/war.mjs
+
+      - name: 保存通知紀錄
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: notify/state.json
+          key: war-notify-state-${{ github.run_id }}-${{ github.run_attempt }}
