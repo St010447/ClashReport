@@ -91,14 +91,31 @@ export function dueEvents(war,sent,hours,onStart,now){
   const left=(gameTime(war.endTime)-now)/3600000;
   return [...(onStart?['start']:[]),...hours.filter(h=>left<=h).map(h=>h+'h')].filter(event=>!sent.includes(event));
 }
-const md=text=>String(text).replace(/[\\*_~`|]/g,'\\$&');
+const md=text=>String(text).replace(/[\r\n]+/g,' ').replace(/[\\*_~`|<>\[\]]/g,'\\$&');
 function message(war,tag,label,event,now){
   const {us,them,total,missing}=sides(war,tag,label),end=gameTime(war.endTime);
-  return [`**【${label}】${event==='start'?'進攻日開始':'催刀提醒'}：${md(us.name)} vs ${md(them.name)}**`,
-    `剩餘 **${duration(end-now)}**（結束 ${local(end)}）`,
-    `比分 ${us.stars??0}★ ${(us.destructionPercentage??0).toFixed(1)}% vs ${them.stars??0}★ ${(them.destructionPercentage??0).toFixed(1)}%｜進攻 ${us.attacks??0}/${total} vs ${them.attacks??0}/${total}`,
-    `尚未打完 ${missing.length} 人，共剩 ${leftTotal(missing)} 刀：`,
-    ...missing.map(({rank,member,left})=>`\`#${String(rank).padStart(2)}\` ${md(member.name)}（TH${member.townhallLevel??'?'}）剩 ${left} 刀`)].join('\n');
+  const deadline=Math.floor(end.getTime()/1000);
+  const scoreboard=[us,them].map((side,index)=>({
+    name:index===0?'我方':'對手',
+    value:`**${md(side.name)}**\n⭐ ${side.stars??0} 星 · ${(side.destructionPercentage??0).toFixed(1)}%\n⚔️ ${side.attacks??0} / ${total} 次進攻`,
+    inline:true
+  }));
+  const roster=missing.map(({rank,member,left})=>
+    `\`#${String(rank).padStart(2,'0')}\` **${md(String(member.name).slice(0,32))}** · TH${member.townhallLevel??'?'} · 剩 **${left}** 刀`);
+  const rosterFields=[];
+  for(let i=0;i<roster.length;i+=8){
+    rosterFields.push({
+      name:i===0?`📋 待進攻 · ${missing.length} 人，剩 ${leftTotal(missing)} 刀`:'📋 待進攻（續）',
+      value:roster.slice(i,i+8).join('\n')
+    });
+  }
+  if(!roster.length)rosterFields.push({name:'📋 進攻進度',value:'全員已打完'});
+  return {
+    title:`⚔️ ${label} · ${event==='start'?'進攻日開始':'催刀提醒'}`,
+    description:`⏳ **剩餘 ${duration(end-now)}** · <t:${deadline}:R>\n🏁 台灣時間 ${local(end)} 截止`,
+    color:label==='CWL'?0xe6c780:0x56b8a4,
+    fields:[...scoreboard,...rosterFields]
+  };
 }
 function warLines(war,tag,label,missingOnly,now){
   const {us,them,per,size,total,rows,missing}=sides(war,tag,label);
@@ -127,12 +144,17 @@ function chunks(text){
   return parts;
 }
 // mention 為 true 時在第一段開頭標記 NOTIFY_ROLE_ID 身分組，allowed_mentions 只放行這個身分組
-async function send(text,cfg,mention=false){
+async function send(message,cfg,mention=false){
   const role=mention&&cfg.roleId;
-  for(const [i,content] of chunks(role?`<@&${role}>\n${text}`:text).entries()){
-    if(cfg.dryRun){console.log('----- [DRY_RUN] Discord 訊息 -----\n'+content);continue;}
+  const payloads=typeof message==='string'
+    ?chunks(message).map(content=>({content}))
+    :[{embeds:[message]}];
+  for(const [i,payload] of payloads.entries()){
+    if(role&&i===0)payload.content=[`<@&${role}>`,payload.content].filter(Boolean).join('\n');
+    payload.allowed_mentions={parse:[],roles:role&&i===0?[role]:[]};
+    if(cfg.dryRun){console.log('----- [DRY_RUN] Discord 訊息 -----\n'+JSON.stringify(payload,null,2));continue;}
     const res=await fetch(cfg.webhook,{method:'POST',headers:{'Content-Type':'application/json','User-Agent':'war-notify'},
-      body:JSON.stringify({content,allowed_mentions:{parse:[],roles:role&&i===0?[role]:[]}}),signal:AbortSignal.timeout(20000)});
+      body:JSON.stringify(payload),signal:AbortSignal.timeout(20000)});
     if(!res.ok)throw Error('Discord HTTP '+res.status);
   }
 }
