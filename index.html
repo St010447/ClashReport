@@ -71,7 +71,7 @@
                 <div>
                     <h2 id="title">部落戰成員明細</h2><small id="count"></small>
                 </div>
-                <div class="filters"><input id="search" aria-label="搜尋成員" placeholder="搜尋名稱或標籤"><label
+                <div class="filters"><input id="search" aria-label="搜尋成員" placeholder="搜尋名稱或標籤"><select id="war-th-filter" aria-label="當場大本營等級"></select><label
                         class="multi-toggle"><input type="checkbox" id="multi">多欄排序</label></div>
             </div>
             <div class="sort-help">
@@ -90,16 +90,9 @@
                 <section id="war-formulas" aria-label="積分公式">
                     <div class="war-formula-grid">
                         <div class="war-formula">
-                            <h3>進攻積分</h3>
-                            <p class="war-equation">取得星數 × 對手大本營等級 ＋ 對手強度</p>
-                            <p>對手強度 ＝ 單方參戰人數 − 對手順位 ＋ 1</p>
-                        </div>
+                            <h3>進攻積分</h3><p class="war-equation">每次進攻依星數與摧毀率得 0～40 分</p><p>0 星 0～4 分、1 星 5～15 分、2 星 16～32 分、3 星 40 分。</p></div>
                         <div class="war-formula">
-                            <h3>防守積分</h3>
-                            <p class="war-equation">進攻者大本營等級 × 守住星數 ＋ 對手強度</p>
-                            <p>守住星數 ＝ 3 − 這一擊被取走的星數</p>
-                            <p>對手強度 ＝ 單方參戰人數 − 進攻者順位 ＋ 1。首次被三星之前，每次成功防守都計分。整場未受攻得 0 分。</p>
-                        </div>
+                            <h3>防守積分</h3><p class="war-equation">40 − 對手最佳進攻的得分</p><p>對手最高只有 0 星時得 40 分。未受攻者取同場受攻成員的平均防守分，四捨五入。整場無人受攻時不計防守分。</p></div>
                     </div>
                     <p id="war-total-formula" class="war-equation"></p>
                 </section>
@@ -132,7 +125,7 @@
             <div class="points-section-head">
                 <h3 id="points-attack-title">進攻明細</h3><span id="points-attack-count"></span>
             </div>
-            <p class="points-formula-banner">進攻積分＝取得星數 × 對手大本營等級＋對手強度<small>對手強度＝單方參戰人數－對手順位＋1。</small></p>
+            <p class="points-formula-banner">牌位賽 40 分制<small>0 星 0～4 分、1 星 5～15 分、2 星 16～32 分、3 星 40 分。同星數按摧毀率計分。</small></p>
             <div class="points-table-scroll">
                 <table class="points-table points-attack-table">
                     <thead>
@@ -156,7 +149,7 @@
                 <h3 id="points-defense-title">防守明細</h3><span id="points-defense-count"></span>
             </div>
             <label class="points-defense-filter"><input id="show-full-destruction" type="checkbox">顯示摧毀率 100%</label>
-            <p class="points-formula-banner">防守積分＝進攻者大本營等級 × 守住星數 ＋ 對手強度<small>守住星數＝3－這一擊被取走的星數。對手強度＝單方參戰人數－進攻者順位＋1。首次被三星前逐次累計，沒有次數上限。</small></p>
+            <p class="points-formula-banner">防守積分＝40 − 對手最佳進攻的得分<small>對手最高只有 0 星時得 40 分。未受攻者取同場受攻成員的平均，四捨五入。</small></p>
             <div class="points-table-scroll">
                 <table class="points-table points-defense-table">
                     <thead>
@@ -175,7 +168,7 @@
             <p id="points-defense-empty" class="points-empty" hidden>本期沒有防守紀錄</p>
         </section>
 
-        <p class="points-footnote">防守表顯示每次受攻的星數。首次被三星及後續重打得 0 分。對手名稱下方為戰爭結束日。</p>
+        <p class="points-footnote">每場只列出對手最佳進攻或未受攻的平均分。對手名稱下方是戰爭結束日。</p>
     </dialog>
 </body>
 

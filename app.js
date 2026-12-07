@@ -46,7 +46,7 @@ function compareRows(a,b){
   return a.name.localeCompare(b.name,'zh-TW')||a.tag.localeCompare(b.tag);
 }
 const views={
-  war:{title:'部落戰表現',columns:['大本營','攻擊次數','攻擊戰星','平均進攻','平均防守','進攻積分','防守積分','總積分','積分排名'],values:r=>[townHallCell(r.townHall),warMetricCell(r.attacks||null,'attempts'),warStarsCell(r.war),averageStars(r.war,r.attacks,'attack'),averageStars(r.defense,r.defenses,'defense'),warMetricCell(r.scoredAttacks?r.attackPoints:null,'attack'),warMetricCell(r.scoredDefenses?r.defensePoints:null,'defense'),contributionCell(r),r.pointsRank?'#'+r.pointsRank:'—'],note:'積分排名包含本期有可計分紀錄的成員，同分依有效進攻次數、玩家標籤排列。有可計分進攻或防守紀錄者依總積分列入前 15 位 CWL 候選。缺等級、順位或戰爭人數時不計分。一般部落戰與 CWL 分開統計。進攻與防守回補近 12 個曆月的已收錄紀錄，較早月份可能不完整。'},
+  war:{title:'部落戰表現',columns:['大本營','攻擊次數','攻擊戰星','平均進攻','平均防守','進攻積分','防守積分','總積分','積分排名'],values:r=>[townHallCell(r.townHall),warMetricCell(r.attacks||null,'attempts'),warStarsCell(r.war),averageStars(r.war,r.attacks,'attack'),averageStars(r.defense,r.defenses,'defense'),warMetricCell(r.scoredAttacks?r.attackPoints:null,'attack'),warMetricCell(r.scoredDefenses?r.defensePoints:null,'defense'),contributionCell(r),r.pointsRank?'#'+r.pointsRank:'—'],note:'積分排名包含本期有可計分紀錄的成員，同分依有效進攻次數、玩家標籤排列。有可計分進攻或防守紀錄者依總積分列入前 15 位 CWL 候選。缺少計分所需戰績時，以未計分表示。一般部落戰與 CWL 分開統計。進攻與防守回補近 12 個曆月的已收錄紀錄，較早月份可能不完整。'},
   raid:{title:'首都突襲成員明細',columns:['掠奪首都金幣'],values:r=>[fmt(r.raid)],note:'依突襲週末結束日統計。'},
   games:{title:'部落競賽成員明細',columns:['競賽積分'],values:r=>[fmt(r.games)],note:'依本期已記錄的積分增量統計。'}
 };
@@ -117,24 +117,11 @@ function townHallCell(level){
 }
 const fmt = n => n==null?'—':n.toLocaleString('zh-TW');
 function attackScore(event){
-  const {value,defenderTownhall,defenderMapPosition,warSize}=event;
-  if(!Number.isInteger(value)||value<0||value>3)return null;
-  if(!Number.isInteger(defenderTownhall)||defenderTownhall<1)return null;
-  if(!Number.isInteger(warSize)||!Number.isInteger(defenderMapPosition)||
-    defenderMapPosition<1||defenderMapPosition>warSize)return null;
-  return value*defenderTownhall+warSize-defenderMapPosition+1;
+  return rankedAttackPoints(event.value,event.destructionPercentage);
 }
 const missedAttackPenalty=30;
 function hasPointRecord(r){return r.scoredAttacks||r.scoredDefenses||r.missedAttacks.length;}
 function contribution(r){return r.attackPoints+r.defensePoints-r.missedAttacks.length*missedAttackPenalty;}
-function defenseScore({value,eligible,opponentTownhall,opponentMapPosition,warSize}){
-  if(eligible===false)return 0;
-  if(eligible!==true||!Number.isInteger(value)||value<1||value>3)return null;
-  if(!Number.isInteger(opponentTownhall)||opponentTownhall<1)return null;
-  if(!Number.isInteger(warSize)||!Number.isInteger(opponentMapPosition)||
-    opponentMapPosition<1||opponentMapPosition>warSize)return null;
-  return opponentTownhall*value+warSize-opponentMapPosition+1;
-}
 function contributionCell(r){
   if(!hasPointRecord(r))return '—';
   const button=node('button','');
@@ -160,7 +147,8 @@ function pointTableRow({event,points},attack){
   const tr=document.createElement('tr');
   const stars=attack?event.value:3-event.value;
   const starCell=document.createElement('td');
-  starCell.append(pointStars(stars,attack?'獲得':'被取'));
+  if(event.unhit)starCell.textContent='未受攻';
+  else starCell.append(pointStars(stars,attack?'獲得':'被取'));
   if(attack)starCell.append(node('small',Number.isInteger(event.addedStars)?'新增 '+event.addedStars+' 星':'新增星數未知'));
   tr.append(starCell);
   const percent=Number.isFinite(event.destructionPercentage)?event.destructionPercentage+'%':'—';
@@ -177,19 +165,23 @@ function pointTableRow({event,points},attack){
     }
     opponent.append(opponentHead);
   }else{
-    opponent.append(node('span',event.opponentName||'對手'));
+    opponent.append(node('span',event.unhit?(event.opponentClan||'對手部落'):(event.opponentName||'對手')));
     const sequence=node('span',event.defenseNumber==null
       ?'受攻順序未知'
       :'第 '+event.defenseNumber+' 次受攻／共 '+event.defenseCount+' 次');
     sequence.className='defense-sequence';
-    opponent.append(sequence);
+    if(!event.unhit)opponent.append(sequence);
   }
   opponent.append(node('small',event.day));
   tr.append(opponent);
   const level=attack?event.defenderTownhall:event.opponentTownhall;
   const position=attack?event.defenderMapPosition:event.opponentMapPosition;
   tr.append(node('td',Number.isInteger(position)?'#'+position+' / '+event.warSize:'—'));
-  tr.append(node('td',Number.isInteger(level)?'TH'+level:'—'));
+  const townHall=node('td',Number.isInteger(level)?'TH'+level:'—');
+  if(Number.isInteger(level)&&Number.isInteger(event.ownTownHall)){
+    townHall.append(node('small',level===event.ownTownHall?'同本':level>event.ownTownHall?'對高本':'對低本'));
+  }
+  tr.append(townHall);
   const score=node('td',points===null?'—':fmt(points));
   score.className='point-score';
   tr.append(score);
@@ -197,7 +189,7 @@ function pointTableRow({event,points},attack){
 }
 function pointSortValue(entry,type,key){
   const {event,points}=entry;
-  if(key==='stars')return type==='attack'?event.value:3-event.value;
+  if(key==='stars')return event.unhit?null:type==='attack'?event.value:3-event.value;
   if(key==='percent')return Number.isFinite(event.destructionPercentage)?event.destructionPercentage:null;
   if(key==='name')return event.opponentName||null;
   if(key==='rank')return type==='attack'?event.defenderMapPosition:event.opponentMapPosition;
@@ -281,16 +273,19 @@ function showPointsDialog(r){
 function averageStars(stars,count,type){
   return count?warMetricCell((stars/count).toFixed(2),type):'—';
 }
-function collectWarRows(cwl,lo,hi){
+function inWarPeriod(event,cwl,lo,hi){
+  return cwl?event.season===lo.slice(0,7):!event.season&&event.day>=lo&&event.day<hi;
+}
+function collectWarRows(cwl,lo,hi,townHall=null){
   const rows=new Map(Object.entries(data.members).map(([tag,name])=>[tag,{tag,name,townHall:data.townHalls?.[tag]??null,war:null,raid:null,games:null,attacks:0,triples:0,defenses:0,scoredAttacks:0,attackPoints:0,scoredDefenses:0,defensePoints:0,pointEntries:[],missedAttacks:[]}]));
   for(const e of data.events){
     const row=rows.get(e.player);
-    if(!row || (cwl?e.season!==lo.slice(0,7):e.season||e.day<lo||e.day>=hi))continue;
+    if(!row||!inWarPeriod(e,cwl,lo,hi)||(townHall!==null&&e.ownTownHall!==townHall))continue;
     if(e.kind==='missedAttack'){
       row.missedAttacks.push(e);
       continue;
     }
-    row[e.kind]=(row[e.kind]??0)+e.value;
+    if(!e.unhit)row[e.kind]=(row[e.kind]??0)+e.value;
     if(e.kind==='war'){
       row.attacks++;if(e.value===3)row.triples++;
       const points=attackScore(e);
@@ -298,8 +293,8 @@ function collectWarRows(cwl,lo,hi){
       if(points!==null){row.scoredAttacks++;row.attackPoints+=points;}
     }
     if(e.kind==='defense'){
-      row.defenses++;
-      const points=defenseScore(e);
+      if(!e.unhit)row.defenses++;
+      const points=e.points;
       row.pointEntries.push({event:e,points});
       if(points!==null){
         row.scoredDefenses++;
@@ -476,7 +471,13 @@ function render(){
     el('next').setAttribute('aria-label','下一月');
   }
   const onField=new Set((data.cwlLineups??[]).filter(lineup=>lineup.expires>Date.now()).flatMap(lineup=>lineup.tags));
-  const list=collectWarRows(cwl,lo,hi);
+  const thFilter=el('war-th-filter');
+  const selectedTH=thFilter.value;
+  const levels=[...new Set(data.events.filter(event=>inWarPeriod(event,cwl,lo,hi))
+    .map(event=>event.ownTownHall).filter(Number.isInteger))].sort((a,b)=>b-a);
+  thFilter.replaceChildren(new Option('所有大本營',''),...levels.map(level=>new Option('當場 TH'+level,level)));
+  if(levels.includes(Number(selectedTH)))thFilter.value=selectedTH;
+  const list=collectWarRows(cwl,lo,hi,thFilter.value?Number(thFilter.value):null);
   const active=list.filter(r=>r.attacks);
   const attacks=active.reduce((sum,r)=>sum+r.attacks,0);
   const triples=active.reduce((sum,r)=>sum+r.triples,0);
@@ -531,7 +532,8 @@ function render(){
     :'總積分 ＝ 進攻積分 ＋ 防守積分';
   el('note').textContent='— 表示本期沒有可用紀錄。'+(cwl?view.note.replace('有可計分進攻或防守紀錄者依總積分列入前 15 位 CWL 候選。',''):view.note);
   const q=el('search').value.trim().toLowerCase();
-  const matches=list.filter(r=>(r.name+' '+r.tag).toLowerCase().includes(q)).sort(compareRows);
+  const matches=list.filter(r=>(!thFilter.value||r.pointEntries.length||r.missedAttacks.length)
+    &&(r.name+' '+r.tag).toLowerCase().includes(q)).sort(compareRows);
   el('count').textContent=matches.length+' 位成員 · '+(category==='war'?(cwl?'本月 CWL · ':'CWL 候選 '+leaders.length+' / 15 人 · ')+'依進攻與防守總積分，'+scoredAttacks+' / '+attacks+' 次攻擊可計分':'依本期紀錄排序');
   if(annual&&data.historyStart&&data.historyStart>lo){
     el('count').textContent+=' · 該年度僅回補 '+data.historyStart+' 起的戰績';
@@ -569,6 +571,7 @@ el('next').onclick=()=>moveReportPeriod(1);
 el('today').onclick=()=>moveReportPeriod(0);
 for(const type of ['overview','war','cwl'])el('report-'+type).onclick=()=>{warReport=type;category='war';render();};
 el('search').oninput=render;
+el('war-th-filter').onchange=render;
 for(const key of Object.keys(views))el(key).onclick=()=>{category=key;render();};
 function showReport(report){
   data=report;
