@@ -36,7 +36,7 @@ jobs:
           fi
 
       - name: 產生天梯資料
-        run: node ladder/top_ladder.mjs
+        run: node ladder/build.mjs
 
       # 資料放獨立分支，不 commit 回 main，避免觸發 Pages 重新部署
       - name: 寫入 ladder-data 分支

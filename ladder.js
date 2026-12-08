@@ -1,4 +1,5 @@
-/* 天梯流派頁面：讀取每天產生的 ladder.json，網址帶 #ladder 時顯示。 */
+/* 天梯流派頁面：讀取每天產生的 ladder.json，網址帶 #ladder 時顯示。沿用 app.js 的 el 與 dayMs。 */
+const membersTitle=document.title;
 const ladderDataUrl=['localhost','127.0.0.1'].includes(location.hostname)
   ?'ladder/ladder.json'
   :'https://raw.githubusercontent.com/aniki0220/ClashReport/ladder-data/ladder.json';
@@ -21,13 +22,13 @@ function svg(tag,attributes,text){
 const unitName=id=>ladderData.units[id]?.name??'#'+id;
 const typeName=type=>type.split('-').map(unitName).join(' ＋ ');
 const ratio=(n,d)=>d?Math.round(n/d*100):0;
-function unitIcon(id,alt=''){
-  const img=html('img',{src:ladderData.units[id]?.icon??'',alt,width:40,height:40,loading:'lazy'});
+function unitIcon(id){
+  const img=html('img',{src:ladderData.units[id]?.icon??'',alt:'',width:40,height:40,loading:'lazy'});
   img.onerror=()=>{img.style.visibility='hidden';};
   return img;
 }
 function unitList(title,entries){
-  return html('div',{className:'army-group'},html('h4',{textContent:title}),html('ul',{},
+  return html('div',{},html('h4',{textContent:title}),html('ul',{},
     ...entries.map(([id,count])=>html('li',{},unitIcon(id),html('span',{textContent:unitName(id)}),html('b',{textContent:'×'+count})))));
 }
 function armyDetail(entry){
@@ -53,7 +54,7 @@ function changeBadge(change){
 function renderTypes(){
   const summary=ladderData.summary[ladderCohort];
   const most=Math.max(1,...summary.types.map(t=>t.players.length));
-  document.getElementById('ladder-period').textContent='近 7 個傳奇日 · '+summary.attacks.toLocaleString('zh-TW')+' 場進攻';
+  el('ladder-period').textContent='近 7 個傳奇日 · '+summary.attacks.toLocaleString('zh-TW')+' 場進攻';
   const header=html('li',{className:'type-head','aria-hidden':'true'},
     html('span',{textContent:'流派'}),html('span',{textContent:'主力人數'}),html('span',{textContent:'三星率'}),html('span',{textContent:'使用率週增減'}));
   const rows=summary.types.filter(t=>t.players.length||t.attacks>=summary.attacks*0.03).map(entry=>{
@@ -75,19 +76,19 @@ function renderTypes(){
     button.dataset.type=entry.type;
     return html('li',{},button,...(open?[armyDetail(entry)]:[]));
   });
-  document.getElementById('ladder-types').replaceChildren(header,...rows);
+  el('ladder-types').replaceChildren(header,...rows);
 }
 function renderTrend(){
   const days=ladderData.days;
   const top=ladderData.summary[ladderCohort].types.slice().sort((a,b)=>b.attacks-a.attacks).slice(0,5).map(t=>t.type);
   const series=top.map(type=>days.map(d=>ratio(d[ladderCohort].types[type]?.attacks??0,d[ladderCohort].attacks)));
-  document.getElementById('ladder-legend').replaceChildren(...top.map((type,i)=>{
+  el('ladder-legend').replaceChildren(...top.map((type,i)=>{
     const swatch=svg('svg',{width:34,height:10,'aria-hidden':'true'});
     swatch.append(svg('line',{x1:0,y1:5,x2:34,y2:5,stroke:seriesStyle[i][0],'stroke-width':3,'stroke-dasharray':seriesStyle[i][1]}));
     return html('span',{},swatch,html('span',{textContent:typeName(type)+' '+series[i].at(-1)+'%'}));
   }));
 
-  const box=document.getElementById('ladder-chart');
+  const box=el('ladder-chart');
   const width=Math.max(300,box.clientWidth||1100),height=280,left=40,right=12,topPad=12,bottom=28;
   const max=Math.ceil(Math.max(10,...series.flat())/10)*10;
   const x=i=>left+(width-left-right)*(days.length>1?i/(days.length-1):0.5);
@@ -123,13 +124,13 @@ function renderLadder(){
 }
 async function loadLadder(){
   ladderRequested=true;
-  const status=document.getElementById('ladder-status');
+  const status=el('ladder-status');
   try{
     const response=await fetch(ladderDataUrl,{cache:'no-cache',signal:AbortSignal.timeout(20000)});
     if(!response.ok)throw Error('HTTP '+response.status);
     ladderData=await response.json();
     const updated=new Date(ladderData.updated);
-    const stale=Date.now()-updated.getTime()>2*86400000;
+    const stale=Date.now()-updated.getTime()>2*dayMs;
     status.className=stale?'stale':'';
     status.textContent=(stale?'資料已超過兩天沒有更新。':'')+'資料更新：'+updated.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
     renderLadder();
@@ -141,10 +142,11 @@ async function loadLadder(){
 function showPage(){
   const ladder=location.hash==='#ladder';
   document.querySelector('main:not(#ladder-view)').hidden=ladder;
-  document.getElementById('ladder-view').hidden=!ladder;
+  el('ladder-view').hidden=!ladder;
+  document.title=ladder?membersTitle.replace('成員表現','天梯流派'):membersTitle;
   document.querySelector('.preview-controls').hidden=ladder;
   for(const [id,current] of [['nav-members',!ladder],['nav-ladder',ladder]]){
-    const link=document.getElementById(id);
+    const link=el(id);
     current?link.setAttribute('aria-current','page'):link.removeAttribute('aria-current');
   }
   if(!ladder)return;

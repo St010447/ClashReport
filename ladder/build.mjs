@@ -1,22 +1,23 @@
-// 產生天梯流派資料 ladder/ladder.json（只用 ClashKing 公開端點，不需要 Key）。
-//   node ladder/top_ladder.mjs
-// 可選環境變數：LADDER_FILE（輸出路徑，已存在時保留較舊天數的紀錄）
+/* 天梯流派資料：只用 ClashKing 公開端點（免金鑰），整理傳奇聯賽前段玩家的進攻配兵。
+   node ladder/build.mjs   輸出 ladder/ladder.json，由 GitHub Actions 每天執行
+   LADDER_FILE 可改輸出路徑。檔案已存在時保留較舊天數的紀錄。 */
 import {readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
-const CK='https://api.clashk.ing/v2';
-const ASSETS='https://assets.clashk.ing';
-const LEGEND_TIER=105000036; // Legend League I
-const COHORTS=[20,50];
-const DAY=86400000;
-const KEEP_DAYS=90;
-const OUT=process.env.LADDER_FILE||fileURLToPath(new URL('./ladder.json',import.meta.url));
+const apiBase='https://api.clashk.ing/v2';
+const assetBase='https://assets.clashk.ing';
+const legendTier=105000036; // Legend League I
+const cohorts=[20,50];
+const dayMs=86400000;
+const keepDays=90;
+const outPath=process.env.LADDER_FILE||fileURLToPath(new URL('./ladder.json',import.meta.url));
 // 公開遊戲資料缺這兩種小隊的佔用空間，這裡用估計值（由實際配兵的總空間反推）
-const SPACE_ESTIMATE={4000204:40,4000206:30};
+const spaceEstimate={4000204:40,4000206:30};
 
-async function getJson(url){
+async function getJson(url,optional=false){
   const res=await fetch(url,{signal:AbortSignal.timeout(60000)});
   if(res.status===429)throw Error('429 限流，停止查詢');
+  if(optional&&res.status===404)return null;
   if(!res.ok)throw Error(`HTTP ${res.status} ${url}`);
   return res.json();
 }
@@ -33,7 +34,7 @@ function parseArmy(code){
 
 // 流派：佔兵力空間 18% 以上的兵種（最多三種）
 function archetype(army,units){
-  const space=army.troops.map(([id,count])=>({id,space:count*(units.get(id)?.housing_space||SPACE_ESTIMATE[id]||0)}))
+  const space=army.troops.map(([id,count])=>({id,space:count*(units.get(id)?.housing_space||spaceEstimate[id]||0)}))
     .sort((a,b)=>b.space-a.space);
   const total=space.reduce((sum,t)=>sum+t.space,0);
   const core=space.filter(t=>t.space>=total*0.18).slice(0,3);
@@ -51,7 +52,7 @@ function dayStats(attacks){
 
 // 近 7 個傳奇日排行；change 是使用率（場次占比）和再前 7 天相差的百分點
 function summarize(players,attacks,today){
-  const from=days=>legendDay(today-days*DAY);
+  const from=days=>legendDay(today-days*dayMs);
   const recent=attacks.filter(a=>a.day>=from(7));
   const before=attacks.filter(a=>a.day>=from(14)&&a.day<from(7));
   const mains=players.flatMap(p=>{
@@ -71,17 +72,17 @@ function summarize(players,attacks,today){
 }
 
 async function main(){
-  const board=await getJson(`${CK}/leaderboard/league/${LEGEND_TIER}?limit=${Math.max(...COHORTS)}`);
+  const board=await getJson(`${apiBase}/leaderboard/league/${legendTier}?limit=${Math.max(...cohorts)}`);
   const players=board.items.map(({rank,name,tag})=>({rank,name,tag}));
   if(!players.length)throw Error('排行榜是空的');
-  const game=await getJson(`${ASSETS}/static_data.json`);
-  const zh=await getJson(`${ASSETS}/translations/CNT.json`);
+  const game=await getJson(`${assetBase}/static_data.json`);
+  const zh=await getJson(`${assetBase}/translations/CNT.json`);
   const units=new Map([...game.troops,...game.spells].map(u=>[u._id,u]));
 
   const today=Date.now(),attacks=[];
   for(const p of players){
-    const log=await getJson(`${CK}/player/${encodeURIComponent(p.tag)}/battlelog/history`);
-    for(const b of log.items){
+    const log=await getJson(`${apiBase}/player/${encodeURIComponent(p.tag)}/battlelog/history`,true);
+    for(const b of log?.items??[]){
       if(b.battleMode!=='legend'||!b.shareCode)continue;
       const army=parseArmy(b.shareCode);
       const day=legendDay(Date.parse(b.battleTime));
@@ -94,19 +95,21 @@ async function main(){
   if(!attacks.length)throw Error('沒有任何傳奇進攻紀錄，保留原有資料');
 
   let old=null;
-  try{old=JSON.parse(readFileSync(OUT,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
+  try{old=JSON.parse(readFileSync(outPath,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
   const days=new Map((old?.days??[]).map(d=>[d.day,d]));
-  const recompute=legendDay(today-3*DAY);
+  const recompute=legendDay(today-3*dayMs);
+  // 戰鬥紀錄只保留約一個月，查到的最早一天樣本不完整，不新增
+  const oldest=attacks.reduce((min,a)=>a.day<min?a.day:min,attacks[0].day);
   for(const [day,list] of groupBy(attacks,a=>a.day)){
-    if(days.has(day)&&day<recompute)continue;
-    days.set(day,{day,...Object.fromEntries(COHORTS.map(n=>[n,dayStats(list.filter(a=>a.rank<=n))]))});
+    if(days.has(day)?day<recompute:day===oldest)continue;
+    days.set(day,{day,...Object.fromEntries(cohorts.map(n=>[n,dayStats(list.filter(a=>a.rank<=n))]))});
   }
-  const history=[...days.values()].sort((a,b)=>a.day.localeCompare(b.day)).slice(-KEEP_DAYS);
-  const summary=Object.fromEntries(COHORTS.map(n=>[n,summarize(players.filter(p=>p.rank<=n),attacks.filter(a=>a.rank<=n),today)]));
+  const history=[...days.values()].sort((a,b)=>a.day.localeCompare(b.day)).slice(-keepDays);
+  const summary=Object.fromEntries(cohorts.map(n=>[n,summarize(players.filter(p=>p.rank<=n),attacks.filter(a=>a.rank<=n),today)]));
 
   // 每個出現過的流派最常見的完整配兵
   const types={...old?.types};
-  const week=legendDay(today-7*DAY);
+  const week=legendDay(today-7*dayMs);
   for(const [type,list] of groupBy(attacks,a=>a.type)){
     const latest=list.filter(a=>a.day>=week);
     const [code,same]=mostCommon(latest.length?latest:list,a=>a.code);
@@ -118,12 +121,12 @@ async function main(){
     const unit=units.get(id);
     if(!unit)return [];
     const slug=unit.name.toLowerCase().replace(/\./g,'').replace(/[^a-z0-9]+/g,'_');
-    return [[id,{name:zh[unit.TID?.name]||unit.name,icon:ASSETS+(id>=26000000?`/spells/${slug}.webp`:`/troops/${slug}/icon.webp`)}]];
+    return [[id,{name:zh[unit.TID?.name]||unit.name,icon:assetBase+(id>=26000000?`/spells/${slug}.webp`:`/troops/${slug}/icon.webp`)}]];
   }));
 
-  writeFileSync(OUT+'.tmp',JSON.stringify({updated:new Date(today).toISOString(),days:history,summary,types,units:info}));
-  renameSync(OUT+'.tmp',OUT);
-  console.log(`完成：${players.length} 人，${attacks.length} 場，歷史 ${history.length} 天 -> ${OUT}`);
+  writeFileSync(outPath+'.tmp',JSON.stringify({updated:new Date(today).toISOString(),days:history,summary,types,units:info}));
+  renameSync(outPath+'.tmp',outPath);
+  console.log(`完成：${players.length} 人，${attacks.length} 場，歷史 ${history.length} 天 -> ${outPath}`);
 }
 
 // 不用 process.exit，避免 Windows 上 fetch 尚未收尾時當掉
