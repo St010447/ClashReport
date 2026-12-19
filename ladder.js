@@ -2,7 +2,7 @@
 const membersTitle=document.title;
 const ladderDataUrl=['localhost','127.0.0.1'].includes(location.hostname)
   ?'ladder/ladder.json'
-  :'https://raw.githubusercontent.com/aniki0220/ClashReport/ladder-data/ladder.json';
+  :'https://raw.githubusercontent.com/St010447/ClashReport/ladder-data/ladder.json';
 const armyLink=code=>'https://link.clashofclans.com/tw?action=CopyArmy&army='+code;
 const seriesStyle=[['#f1d18a',''],['#86d4c1','7 4'],['#b8abed','2 4'],['#f2a07b','11 4 2 4'],['#8fc7ff','16 6']];
 let ladderData,ladderCohort=50,ladderRequested=false,openType=null;
