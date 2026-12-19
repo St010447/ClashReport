@@ -29,11 +29,11 @@ async function getJson(url,optional=false){
 // 傳奇日在 UTC 05:00 換日（台灣 13:00）
 const legendDay=time=>new Date(time-5*3600000).toISOString().slice(0,10);
 
-// 配兵分享碼：u=自己的兵 s=自己的法術，格式為「數量x編號」
+// 配兵分享碼：u=自己的兵 s=自己的法術 i=援軍兵種 d=援軍法術，格式為「數量x編號」
 function parseArmy(code){
   const part=(letter,base)=>[...(code.match(new RegExp(letter+'(\\d+x\\d+(?:-\\d+x\\d+)*)'))?.[1]||'').matchAll(/(\d+)x(\d+)/g)]
     .map(m=>[base+Number(m[2]),Number(m[1])]);
-  return {troops:part('u',4000000),spells:part('s',26000000)};
+  return {troops:part('u',4000000),spells:part('s',26000000),cc:{troops:part('i',4000000),spells:part('d',26000000)}};
 }
 
 // 英雄、寵物、裝備：h 段以「-」分隔英雄，格式為「英雄編號p寵物編號e裝備_裝備」
@@ -146,8 +146,8 @@ async function main(){
     types[type]={code,...same[0].army,heroes:parseHeroes(code)};
   }
 
-  for(const t of Object.values(types))t.heroes??=parseHeroes(t.code);
-  const used=new Set([...Object.values(types),...Object.values(armies)].flatMap(t=>[...t.troops.map(x=>x[0]),...t.spells.map(x=>x[0]),
+  for(const t of Object.values(types)){t.heroes??=parseHeroes(t.code);t.cc??=parseArmy(t.code).cc;}
+  const used=new Set([...Object.values(types),...Object.values(armies)].flatMap(t=>[...t.troops.map(x=>x[0]),...t.spells.map(x=>x[0]),...t.cc.troops.map(x=>x[0]),...t.cc.spells.map(x=>x[0]),
     ...t.heroes.flatMap(h=>[h.hero,h.pet,...h.equipment].filter(Boolean))]));
   const info=Object.fromEntries([...used].flatMap(id=>{
     const unit=units.get(id);

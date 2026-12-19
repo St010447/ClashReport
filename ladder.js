@@ -52,6 +52,7 @@ function armyView(army,footer){
   };
   return html('div',{className:'army'},
     unitList('兵種',army.troops),unitList('法術',army.spells),
+    ...(army.cc?.troops.length||army.cc?.spells.length?[unitList('援軍',[...army.cc.troops,...army.cc.spells])]:[]),
     ...(army.heroes?.length?[heroList(army.heroes)]:[]),
     html('div',{className:'army-actions'},
       html('a',{href:armyLink(army.code),target:'_blank',rel:'noopener noreferrer',className:'army-open',textContent:'在遊戲中開啟配兵'}),copy),
