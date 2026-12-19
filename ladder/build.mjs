@@ -32,6 +32,16 @@ function parseArmy(code){
   return {troops:part('u',4000000),spells:part('s',26000000)};
 }
 
+// 英雄、寵物、裝備：h 段以「-」分隔英雄，格式為「英雄編號p寵物編號e裝備_裝備」
+function parseHeroes(code){
+  const section=code.match(/^h([\dpem_-]+)/)?.[1]||'';
+  return section.split('-').flatMap(entry=>{
+    const m=entry.match(/^(\d+)(?:m\d+)?(?:p(\d+))?(?:e(\d+(?:_\d+)*))?$/);
+    return m?[{hero:28000000+Number(m[1]),pet:m[2]==null?null:73000000+Number(m[2]),
+      equipment:(m[3]?.split('_')||[]).map(n=>90000000+Number(n))}]:[];
+  });
+}
+
 // 流派：佔兵力空間 18% 以上的兵種（最多三種）
 function archetype(army,units){
   const space=army.troops.map(([id,count])=>({id,space:count*(units.get(id)?.housing_space||spaceEstimate[id]||0)}))
@@ -77,7 +87,7 @@ async function main(){
   if(!players.length)throw Error('排行榜是空的');
   const game=await getJson(`${assetBase}/static_data.json`);
   const zh=await getJson(`${assetBase}/translations/CNT.json`);
-  const units=new Map([...game.troops,...game.spells].map(u=>[u._id,u]));
+  const units=new Map([...game.troops,...game.spells,...game.heroes,...game.pets,...game.equipment].map(u=>[u._id,u]));
 
   const today=Date.now(),attacks=[];
   for(const p of players){
@@ -113,15 +123,19 @@ async function main(){
   for(const [type,list] of groupBy(attacks,a=>a.type)){
     const latest=list.filter(a=>a.day>=week);
     const [code,same]=mostCommon(latest.length?latest:list,a=>a.code);
-    types[type]={code,...same[0].army};
+    types[type]={code,...same[0].army,heroes:parseHeroes(code)};
   }
 
-  const used=new Set(Object.values(types).flatMap(t=>[...t.troops.map(x=>x[0]),...t.spells.map(x=>x[0])]));
+  for(const t of Object.values(types))t.heroes??=parseHeroes(t.code);
+  const used=new Set(Object.values(types).flatMap(t=>[...t.troops.map(x=>x[0]),...t.spells.map(x=>x[0]),
+    ...t.heroes.flatMap(h=>[h.hero,h.pet,...h.equipment].filter(Boolean))]));
   const info=Object.fromEntries([...used].flatMap(id=>{
     const unit=units.get(id);
     if(!unit)return [];
     const slug=unit.name.toLowerCase().replace(/\./g,'').replace(/[^a-z0-9]+/g,'_');
-    return [[id,{name:zh[unit.TID?.name]||unit.name,icon:assetBase+(id>=26000000?`/spells/${slug}.webp`:`/troops/${slug}/icon.webp`)}]];
+    const path=id>=90000000?`equipment/${slug}.webp`:id>=73000000?`pets/${slug}/icon.webp`:id>=28000000?`heroes/${slug}/icon.webp`
+      :id>=26000000?`spells/${slug}.webp`:`troops/${slug}/icon.webp`;
+    return [[id,{name:zh[unit.TID?.name]||unit.name,icon:`${assetBase}/${path}`}]];
   }));
 
   writeFileSync(outPath+'.tmp',JSON.stringify({updated:new Date(today).toISOString(),days:history,summary,types,units:info}));

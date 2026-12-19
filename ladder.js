@@ -19,7 +19,7 @@ function svg(tag,attributes,text){
   if(text!=null)n.textContent=text;
   return n;
 }
-const unitName=id=>ladderData.units[id]?.name??'#'+id;
+const unitName=id=>ladderData.units[id]?.name??(id>=90000000?'新裝備':'#'+id);
 const typeName=type=>type.split('-').map(unitName).join(' ＋ ');
 const ratio=(n,d)=>d?Math.round(n/d*100):0;
 function unitIcon(id){
@@ -31,6 +31,14 @@ function unitList(title,entries){
   return html('div',{},html('h4',{textContent:title}),html('ul',{},
     ...entries.map(([id,count])=>html('li',{},unitIcon(id),html('span',{textContent:unitName(id)}),html('b',{textContent:'×'+count})))));
 }
+function heroList(heroes){
+  return html('div',{className:'heroes'},html('h4',{textContent:'英雄與裝備'}),html('ul',{},
+    ...heroes.map(h=>html('li',{},unitIcon(h.hero),
+      html('span',{className:'hero-name',textContent:unitName(h.hero)}),
+      html('span',{className:'hero-gear'},
+        ...h.equipment.map(id=>html('span',{className:'gear',title:unitName(id)},unitIcon(id),html('small',{textContent:unitName(id)}))),
+        ...(h.pet?[html('span',{className:'gear pet',title:'寵物 '+unitName(h.pet)},unitIcon(h.pet),html('small',{textContent:unitName(h.pet)}))]:[]))))));
+}
 function armyDetail(entry){
   const army=ladderData.types[entry.type];
   const copy=html('button',{type:'button',className:'army-copy',textContent:'複製配兵連結'});
@@ -40,6 +48,7 @@ function armyDetail(entry){
   };
   return html('div',{className:'army'},
     unitList('兵種',army.troops),unitList('法術',army.spells),
+    ...(army.heroes?.length?[heroList(army.heroes)]:[]),
     html('div',{className:'army-actions'},
       html('a',{href:armyLink(army.code),target:'_blank',rel:'noopener noreferrer',className:'army-open',textContent:'在遊戲中開啟配兵'}),copy),
     html('p',{className:'army-users',textContent:entry.players.length

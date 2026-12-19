@@ -124,6 +124,38 @@
   border-radius: 8px;
   font-size: 0.88rem;
 }
+.army .heroes li {
+  flex-wrap: wrap;
+  padding-right: 6px;
+}
+.hero-name {
+  font-weight: 700;
+  margin-right: 4px;
+}
+.hero-gear {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gear {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 2px;
+  border-radius: 6px;
+  background: #22363f;
+}
+.gear img {
+  width: 28px;
+  height: 28px;
+}
+.gear small {
+  color: #c4d2d8;
+  font-size: 0.78rem;
+}
+.gear.pet {
+  background: #2a3a44;
+}
 .army-actions {
   display: flex;
   flex-wrap: wrap;
