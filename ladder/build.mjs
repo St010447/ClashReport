@@ -10,6 +10,10 @@ const legendTier=105000036; // Legend League I
 const cohorts=[20,50];
 const dayMs=86400000;
 const keepDays=90;
+// 固定追蹤的玩家（同一個人的多個帳號）；tag 不需要在榜上，名稱在榜上時會更新成最新
+const tracked={name:'STARs',keep:20,accounts:[
+  {tag:'#V9P9LCLP',name:'ZOOS STARs'},{tag:'#2GYYUU8RV',name:'STARs⭐️MAD★☆★☆'},{tag:'#2RRPUCJRC',name:'STARs⭐️MAD☆★☆'},
+  {tag:'#90P22YQU',name:'STARs⭐️MAD★☆★☆★'},{tag:'#Y0QJR2VJ',name:'STARs⭐️MAD☆★☆★☆'},{tag:'#L20VVGLPQ',name:'STARs⭐️MAD☆★☆★'}]};
 const outPath=process.env.LADDER_FILE||fileURLToPath(new URL('./ladder.json',import.meta.url));
 // 公開遊戲資料缺這兩種小隊的佔用空間，這裡用估計值（由實際配兵的總空間反推）
 const spaceEstimate={4000204:40,4000206:30};
@@ -104,6 +108,22 @@ async function main(){
   }
   if(!attacks.length)throw Error('沒有任何傳奇進攻紀錄，保留原有資料');
 
+  // 追蹤玩家：每個帳號最近 keep 場（含今天還沒打完的），完整配兵依分享碼去重
+  const armies={};
+  const trackedAccounts=[];
+  for(const account of tracked.accounts){
+    const onBoard=board.items.find(x=>x.tag===account.tag);
+    const log=await getJson(`${apiBase}/player/${encodeURIComponent(account.tag)}/battlelog/history`,true);
+    const battles=(log?.items??[]).filter(b=>b.battleMode==='legend'&&b.shareCode)
+      .sort((a,b)=>b.battleTime.localeCompare(a.battleTime)).slice(0,tracked.keep)
+      .map(b=>{
+        armies[b.shareCode]??={...parseArmy(b.shareCode),heroes:parseHeroes(b.shareCode)};
+        return {time:b.battleTime,stars:b.stars,percent:b.destructionPercentage,code:b.shareCode};
+      });
+    trackedAccounts.push({tag:account.tag,name:onBoard?.name||account.name,rank:onBoard?.rank??null,battles});
+    await new Promise(r=>setTimeout(r,300));
+  }
+
   let old=null;
   try{old=JSON.parse(readFileSync(outPath,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
   const days=new Map((old?.days??[]).map(d=>[d.day,d]));
@@ -127,7 +147,7 @@ async function main(){
   }
 
   for(const t of Object.values(types))t.heroes??=parseHeroes(t.code);
-  const used=new Set(Object.values(types).flatMap(t=>[...t.troops.map(x=>x[0]),...t.spells.map(x=>x[0]),
+  const used=new Set([...Object.values(types),...Object.values(armies)].flatMap(t=>[...t.troops.map(x=>x[0]),...t.spells.map(x=>x[0]),
     ...t.heroes.flatMap(h=>[h.hero,h.pet,...h.equipment].filter(Boolean))]));
   const info=Object.fromEntries([...used].flatMap(id=>{
     const unit=units.get(id);
@@ -138,7 +158,7 @@ async function main(){
     return [[id,{name:zh[unit.TID?.name]||unit.name,icon:`${assetBase}/${path}`}]];
   }));
 
-  writeFileSync(outPath+'.tmp',JSON.stringify({updated:new Date(today).toISOString(),days:history,summary,types,units:info}));
+  writeFileSync(outPath+'.tmp',JSON.stringify({updated:new Date(today).toISOString(),days:history,summary,types,units:info,tracked:{name:tracked.name,accounts:trackedAccounts,armies}}));
   renameSync(outPath+'.tmp',outPath);
   console.log(`完成：${players.length} 人，${attacks.length} 場，歷史 ${history.length} 天 -> ${outPath}`);
 }

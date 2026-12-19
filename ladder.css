@@ -231,3 +231,77 @@
     padding: 4px 12px 16px;
   }
 }
+
+.tracked-account {
+  border-top: 1px solid #33454f;
+}
+.tracked-account summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 44px;
+  padding: 8px 20px;
+  cursor: pointer;
+}
+.tracked-rank {
+  color: #dfc689;
+  font-size: 0.85rem;
+}
+.tracked-account small {
+  color: #9db0b8;
+}
+.tracked-dots {
+  display: inline-flex;
+  gap: 3px;
+  margin-left: auto;
+}
+.tracked-dots i {
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  background: #3a4a52;
+}
+.tracked-dots i.s3 {
+  background: #86d4c1;
+}
+.tracked-dots i.s2 {
+  background: #f1d18a;
+}
+.tracked-dots i.s1 {
+  background: #f2a07b;
+}
+.tracked-battles {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 8px;
+}
+.tracked-battle {
+  display: grid;
+  grid-template-columns: 7.5em 4em 3.5em 1fr;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 20px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tracked-battle b.s3 {
+  color: #86d4c1;
+}
+.tracked-battle b.s2 {
+  color: #f1d18a;
+}
+.tracked-battle b.s1,
+.tracked-battle b.s0 {
+  color: #f2a07b;
+}
+.tracked-mark {
+  color: #9db0b8;
+  font-size: 0.8rem;
+}

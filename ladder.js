@@ -40,7 +40,11 @@ function heroList(heroes){
         ...(h.pet?[html('span',{className:'gear pet',title:'寵物 '+unitName(h.pet)},unitIcon(h.pet),html('small',{textContent:unitName(h.pet)}))]:[]))))));
 }
 function armyDetail(entry){
-  const army=ladderData.types[entry.type];
+  return armyView(ladderData.types[entry.type],html('p',{className:'army-users',textContent:entry.players.length
+      ?'主力使用者：'+entry.players.map(p=>'#'+p.rank+' '+p.name).join('、')
+      :'沒有人以它為主力'}));
+}
+function armyView(army,footer){
   const copy=html('button',{type:'button',className:'army-copy',textContent:'複製配兵連結'});
   copy.onclick=async()=>{
     try{await navigator.clipboard.writeText(armyLink(army.code));copy.textContent='已複製';}
@@ -51,9 +55,7 @@ function armyDetail(entry){
     ...(army.heroes?.length?[heroList(army.heroes)]:[]),
     html('div',{className:'army-actions'},
       html('a',{href:armyLink(army.code),target:'_blank',rel:'noopener noreferrer',className:'army-open',textContent:'在遊戲中開啟配兵'}),copy),
-    html('p',{className:'army-users',textContent:entry.players.length
-      ?'主力使用者：'+entry.players.map(p=>'#'+p.rank+' '+p.name).join('、')
-      :'沒有人以它為主力'}));
+    footer);
 }
 function changeBadge(change){
   if(change===null)return html('span',{className:'change',textContent:'—'});
@@ -86,6 +88,44 @@ function renderTypes(){
     return html('li',{},button,...(open?[armyDetail(entry)]:[]));
   });
   el('ladder-types').replaceChildren(header,...rows);
+}
+const taipeiTime=iso=>new Date(iso).toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false,month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+const openBattles=new Set();
+function renderTracked(){
+  const tracked=ladderData.tracked,panel=el('ladder-tracked');
+  panel.hidden=!tracked;
+  if(!tracked)return;
+  const all=tracked.accounts.flatMap(a=>a.battles);
+  const [topCode,topCount]=[...all.reduce((m,b)=>m.set(b.code,(m.get(b.code)||0)+1),new Map())].sort((a,b)=>b[1]-a[1])[0]||[null,0];
+  el('ladder-tracked-title').textContent='固定追蹤：'+tracked.name;
+  el('ladder-tracked-summary').textContent=all.length
+    ?tracked.accounts.length+' 個帳號最近 '+all.length+' 場，三星率 '+ratio(all.filter(b=>b.stars===3).length,all.length)+'%；其中 '+topCount+' 場用同一套配兵。'
+    :'目前沒有戰鬥紀錄。';
+  const accounts=tracked.accounts.map(a=>{
+    const detail=html('details',{className:'tracked-account',open:openBattles.has(a.tag)},
+      html('summary',{},html('b',{textContent:a.name}),
+        html('span',{className:'tracked-rank',textContent:a.rank?'目前 #'+a.rank:'未進前 50'}),
+        html('small',{textContent:'最近 '+a.battles.length+' 場三星 '+ratio(a.battles.filter(b=>b.stars===3).length,a.battles.length)+'%'}),
+        html('span',{className:'tracked-dots','aria-hidden':'true'},...a.battles.slice().reverse().map(b=>html('i',{className:'s'+b.stars,title:b.stars+' 星'})))));
+    detail.ontoggle=()=>{detail.open?openBattles.add(a.tag):openBattles.delete(a.tag);};
+    const list=html('ol',{className:'tracked-battles'});
+    for(const b of a.battles){
+      const row=html('li',{},html('button',{type:'button',className:'tracked-battle','aria-expanded':'false'},
+        html('span',{textContent:taipeiTime(b.time)}),html('b',{className:'s'+b.stars,textContent:'★'.repeat(b.stars)||'0 星'}),html('span',{textContent:b.percent+'%'}),
+        html('span',{className:'tracked-mark',textContent:b.code===topCode?'常用配兵':''})));
+      const button=row.firstChild;
+      button.onclick=()=>{
+        const next=row.querySelector('.army');
+        if(next){next.remove();button.setAttribute('aria-expanded','false');return;}
+        row.append(armyView(tracked.armies[b.code],html('p',{className:'army-users',textContent:'戰鬥時間：'+taipeiTime(b.time)})));
+        button.setAttribute('aria-expanded','true');
+      };
+      list.append(row);
+    }
+    detail.append(list);
+    return detail;
+  });
+  el('ladder-tracked-list').replaceChildren(...accounts);
 }
 function renderTrend(){
   const days=ladderData.days;
@@ -129,6 +169,7 @@ function renderTrend(){
 function renderLadder(){
   if(!ladderData)return;
   renderTypes();
+  renderTracked();
   renderTrend();
 }
 async function loadLadder(){

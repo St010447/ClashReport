@@ -36,6 +36,7 @@ GitHub Pages 可在儲存庫 Settings → Pages 選擇 Deploy from a branch，�
 - GitHub Actions 每天台灣時間 13:37 執行 ladder/build.mjs，只讀 ClashKing 公開端點，不需要金鑰或任何設定。
 - 資料存在 ladder-data 分支的 ladder.json，不會 commit 回 main，也不會觸發 Pages 重新部署。網頁從 raw.githubusercontent.com 讀取，網址寫在 ladder.js；fork 後要改成自己的儲存庫。
 - 第一次部署後到 Actions 分頁選「天梯流派資料」按 Run workflow，之前天梯頁會顯示讀取失敗。
+- 頁面中段的「固定追蹤」區固定顯示 build.mjs 內 tracked 設定的玩家（同一人的多個帳號）最近 20 場配兵，不論有沒有在榜上；要改追蹤對象就改 tracked 的 tag。
 - 流派依佔兵力空間 18% 以上的兵種分類，最多三種。早於上線日的趨勢是用目前上榜玩家的戰鬥紀錄回補。
 - 公開遊戲資料缺少部分小隊的佔用空間，build.mjs 以估計值代替；遊戲新增兵種時可能需要補上。
 - GitHub 對超過 60 天沒有活動的公開儲存庫會停用排程，停用後到 Actions 分頁重新啟用。
