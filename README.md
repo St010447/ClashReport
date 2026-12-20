@@ -43,6 +43,17 @@ GitHub Pages 可在儲存庫 Settings → Pages 選擇 Deploy from a branch，�
 
 本機預覽先執行 `node ladder/build.mjs` 產生資料（需要 Node.js 22 以上），再用本機靜態伺服器開啟網頁；localhost 會讀本機的 ladder/ladder.json。
 
+## iOS 主畫面小工具
+
+widget/ladder-widget.js 是 [Scriptable](https://scriptable.app/) 腳本，在 iPhone 主畫面顯示前 50 名流行的流派（人數、占比、三星率、使用率週增減），點小工具開啟天梯頁。支援小、中、大三種尺寸，離線時顯示上次快取。
+
+1. App Store 安裝 Scriptable（免費）。
+2. 用 Safari 開 https://st010447.github.io/ClashReport/widget/ladder-widget.js，全選複製。
+3. Scriptable 右上角 + 新增腳本，貼上，命名後儲存。
+4. 主畫面長按 → 加入小工具 → Scriptable，選尺寸，再長按小工具 → 編輯，Script 選剛才那支。
+
+fork 後要改腳本開頭的 PAGE_URL 與 DATA_URL。iOS 自己決定小工具的刷新時間，約每小時一次，資料本身每天更新一次。網站不讀取 widget/。
+
 ## 催刀通知
 
 GitHub Actions 每小時執行一次 notify/war.mjs，經 RoyaleAPI 代理查詢 Supercell 官方 API 的部落戰與 CWL 戰況，把還沒打完的成員發到 Discord。
